@@ -88,7 +88,7 @@ The lock does not remember that a payment already finished, so make the payment 
 
 ### High-Volume Job Scheduling in Microservices
 
-Now imagine a job scheduler running on several servers. Every time a new job enters a processing queue, one scheduler instance must acquire a lock to pick up and process it.
+In this example, a job scheduler runs on several servers. Every time a new job enters a processing queue, one scheduler instance must acquire a lock to pick up and process it.
 
 The jobs are small and finish quickly, so each instance holds the lock only briefly. Because jobs arrive rapidly, the other instances try to acquire the lock as soon as it is free. Instead of giving up when the lock is busy, each instance waits and retries:
 

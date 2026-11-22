@@ -12,9 +12,20 @@ The Kahuna CLI (`kahuna-cli`) lets you work with a Kahuna cluster from a termina
 
 For application code, use the [.NET](/docs/dotnet-client/) or [TypeScript](/docs/typescript-client/) client instead.
 
-Install it in one of two ways:
+Install it with Homebrew, the .NET global tool, or Docker.
 
-### **Native Client**
+### Homebrew
+
+On macOS or Linux, install both the CLI and server without a separate .NET installation:
+
+```bash
+brew install kahunakv/tap/kahuna
+kahuna-cli -c "http://127.0.0.1:8083"
+```
+
+The command connects to an already running server. See [Homebrew server setup](/docs/server-installation/#homebrew) to start one locally.
+
+### .NET Global Tool
 With the [.NET SDK](https://dotnet.microsoft.com/download) installed, install `kahuna-cli` as a global tool:
 
 ```bash

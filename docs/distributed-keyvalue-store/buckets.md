@@ -13,7 +13,7 @@ Kahuna stores all keys of one bucket on the same [partition](/docs/glossary/#par
 - **One consistent read of the whole group.** `get by bucket "services"` returns every key in the bucket from one partition in one operation, instead of several separate reads that can each see a different moment.
 - **Local multi-key transactions.** A transaction that only touches keys in one bucket stays on one partition instead of spanning several.
 
-You get buckets automatically from how you name keys; there is nothing to configure. If you know Redis Cluster, a bucket plays the role of a hash tag such as `{services}`, except that Kahuna takes it from the key name itself. Buckets fit small, related sets such as service discovery entries, a tenant's settings, or a group of feature flags. For large or growing key spaces, see [Choosing Between Buckets and Key Ranges](/docs/distributed-keyvalue-store/key-range-sharding/#choosing-between-buckets-and-key-ranges).
+You get buckets automatically from how you name keys, without any configuration. If you know Redis Cluster, a bucket plays the role of a hash tag such as `{services}`, except that Kahuna takes it from the key name itself. Buckets fit small, related sets such as service discovery entries, a tenant's settings, or a group of feature flags. For large or growing key spaces, see [Choosing Between Buckets and Key Ranges](/docs/distributed-keyvalue-store/key-range-sharding/#choosing-between-buckets-and-key-ranges).
 
 ## What a Bucket Means
 

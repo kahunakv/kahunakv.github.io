@@ -7,15 +7,16 @@
   --graphite: #59635e;
   position: relative;
   overflow: hidden;
-  padding: 6.25rem 0 5.5rem;
+  padding: 3.5rem 0 5.5rem;
   color: var(--pine);
   background:
-    radial-gradient(circle at 84% 14%, rgba(0, 188, 125, 0.2), transparent 21rem),
+    radial-gradient(circle at 84% 14%, rgba(27, 188, 72, 0.18), transparent 21rem),
+    radial-gradient(circle at 96% 62%, rgba(107, 213, 79, 0.12), transparent 18rem),
     linear-gradient(180deg, #fff 0%, #f4fcf8 100%);
   border-bottom: 1px solid #d4eee1;
 }
 
-.heroInner { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(20rem, 0.92fr); gap: clamp(2rem, 5vw, 5.5rem); align-items: center; }
+.heroInner { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(20rem, 0.94fr); gap: clamp(2rem, 4vw, 4rem); align-items: center; }
 .heroContent { text-align: left; }
 .heroEyebrow, .sectionEyebrow { margin: 0 0 1rem; color: var(--evergreen); font-family: var(--ifm-font-family-monospace); font-size: 0.74rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .heroTitle { max-width: 11ch; margin: 0; color: var(--pine); font-size: clamp(3.5rem, 6.1vw, 5.75rem); font-weight: 700; line-height: 0.94; letter-spacing: -0.052em; }
@@ -24,18 +25,51 @@
 
 .buttons, .footerActions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
 .footerActions { --pine: #022c22; --spring: #00bc7d; --evergreen: #007a55; --mint-surface: #edf9f3; }
-.heroBanner :global(.button), .footerActions :global(.button) { border-radius: 999px; font-weight: 650; transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease; }
-.heroBanner :global(.button--primary), .footerActions :global(.button--primary) { border-color: var(--spring); background: var(--spring); color: #fff; }
-.heroBanner :global(.button--primary:hover), .footerActions :global(.button--primary:hover) { border-color: var(--evergreen); background: var(--evergreen); transform: translateY(-1px); }
+/* Greens from the chameleon logo: body #1bbc48, highlight #6bd54f, shade #02864c, dark shade #026c40.
+   Primary buttons use the shade so white text passes WCAG AA (about 4.6:1). */
+.heroBanner, .footerActions { --logo-green: #1bbc48; --logo-light: #6bd54f; --logo-deep: #02864c; --logo-darker: #026c40; }
+.heroBanner :global(.button), .footerActions :global(.button) { border-radius: 999px; font-weight: 650; transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease; }
+.heroBanner :global(.button--primary), .footerActions :global(.button--primary) { border-color: var(--logo-deep); background: var(--logo-deep); color: #fff; box-shadow: 0 1px 0 rgba(107, 213, 79, 0.55) inset, 0 10px 24px -12px rgba(27, 188, 72, 0.75); }
+.heroBanner :global(.button--primary:hover), .footerActions :global(.button--primary:hover) { border-color: var(--logo-darker); background: var(--logo-darker); color: #fff; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(107, 213, 79, 0.55) inset, 0 14px 28px -12px rgba(27, 188, 72, 0.85); }
+.heroBanner :global(.button--primary:active), .footerActions :global(.button--primary:active) { transform: none; box-shadow: none; }
 .heroBanner :global(.button--secondary), .footerActions :global(.button--secondary) { border-color: #c5ddd2; background: rgba(255, 255, 255, 0.66); color: var(--pine); }
-.heroBanner :global(.button--secondary:hover), .footerActions :global(.button--secondary:hover) { border-color: var(--evergreen); background: var(--mint-surface); color: var(--evergreen); }
+.heroBanner :global(.button--secondary:hover), .footerActions :global(.button--secondary:hover) { border-color: var(--logo-green); background: var(--mint-surface); color: var(--logo-deep); }
 
-.heroMedia { display: flex; align-items: center; justify-content: center; min-width: 0; padding: clamp(1rem, 3vw, 2rem); border: 1px solid rgba(0, 122, 85, 0.14); border-radius: 2rem; background: rgba(255, 255, 255, 0.55); }
-.heroLogo { display: block; width: min(100%, 31rem); height: auto; filter: drop-shadow(0 24px 36px rgba(2, 44, 34, 0.13)); }
+.heroMedia { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0.75rem; border: 1px solid rgba(0, 122, 85, 0.14); border-radius: 2rem; background: rgba(255, 255, 255, 0.55); }
+
+/* Animated mascot. scripts/split-hero-image.py cuts front-page-logo.png (1536 x 1024) into the three layers.
+   Each offset below is a position in that image, as a percentage of its width or height. */
+.heroScene { position: relative; width: min(100%, 36rem); aspect-ratio: 3 / 2; }
+.heroScene img { position: absolute; display: block; max-width: none; height: auto; }
+.heroLaptop, .heroBody { filter: drop-shadow(0 24px 36px rgba(2, 44, 34, 0.13)); }
+.heroLaptop { top: 44.043%; left: 3.255%; width: 58.789%; }
+.heroCursor { position: absolute; top: 67.82%; left: 30.75%; width: 1.17%; height: 3.32%; background: #64da5a; transform: matrix(0.998, -0.061, 0.242, 0.97, 0, 0); transform-origin: 0 100%; animation: heroCursorBlink 1.1s steps(1, end) infinite; }
+.heroChameleon { position: absolute; inset: 0; transform-origin: 52.083% 78.125%; animation: heroSway 3.6s ease-in-out infinite alternate; will-change: transform; }
+.heroBody { top: 1.758%; left: 28.841%; width: 68.164%; }
+.heroPupil { top: 21.484%; left: 38.477%; width: 8.398%; animation: heroGlance 12s ease-in-out infinite; }
+.heroEyelid { position: absolute; top: 18.066%; left: 36.621%; width: 12.76%; aspect-ratio: 1; clip-path: circle(50%); }
+.heroEyelid span { position: absolute; right: 0; bottom: 0; left: 0; height: 130%; border-radius: 0 0 50% 50% / 0 0 30% 30%; background: #02864c; transform: translateY(-80%); animation: heroBlink 5.5s ease-in-out infinite; }
+.heroEyelid span::before { content: ''; position: absolute; inset: 0 0 4%; border-radius: inherit; background: #1cbc49; }
+
+@keyframes heroSway { from { transform: rotate(1deg); } to { transform: rotate(-1.5deg); } }
+@keyframes heroGlance {
+  0%, 20%, 62%, 72%, 90%, 100% { transform: translate(0, 0); }
+  26%, 56% { transform: translate(-13%, 11%); }
+  77%, 85% { transform: translate(9%, -7%); }
+}
+@keyframes heroBlink {
+  0%, 90%, 100% { transform: translateY(-80%); }
+  93%, 95% { transform: translateY(0); }
+}
+@keyframes heroCursorBlink { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .heroChameleon, .heroPupil, .heroCursor, .heroEyelid span { animation: none; }
+}
 
 .proofGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 3rem; }
 .proofPill { display: flex; min-height: 5.5rem; align-items: center; gap: 0.7rem; padding: 1rem; color: #214137; border: 1px solid rgba(0, 122, 85, 0.13); border-radius: 1rem; background: rgba(255, 255, 255, 0.72); font-size: 0.84rem; font-weight: 600; line-height: 1.35; }
-.proofIcon { display: inline-flex; width: 1.2rem; height: 1.2rem; flex: 0 0 auto; color: var(--spring); }
+.proofIcon { display: inline-flex; width: 1.2rem; height: 1.2rem; flex: 0 0 auto; color: #1bbc48; }
 .proofIcon svg, .cardIcon svg { display: block; width: 1.3rem; height: 1.3rem; }
 
 .primarySection, .bandSection { padding: clamp(4.75rem, 8vw, 7.25rem) 0; }
@@ -47,7 +81,7 @@
 .sectionSubtitle { max-width: 43rem; margin: 1rem 0 0; color: #59635e !important; font-size: 1.08rem; line-height: 1.58; }
 
 .cardGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-.advantageCard, .fitCard, .calloutCard { height: 100%; border: 1px solid #e5e7eb; border-radius: 1rem; background: #fff; }
+.advantageCard, .fitCard { height: 100%; border: 1px solid #e5e7eb; border-radius: 1rem; background: #fff; }
 .advantageCard { padding: 2rem; }
 .cardHeader { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
 .cardIcon { display: inline-flex; width: 2.3rem; height: 2.3rem; flex: 0 0 auto; align-items: center; justify-content: center; color: #007a55; border-radius: 0.75rem; background: rgba(0, 122, 85, 0.09); }
@@ -55,38 +89,31 @@
 .cardDescription { margin: 0; color: #59635e !important; line-height: 1.62; }
 .cardDescription + .cardDescription { margin-top: 1rem; }
 
-.fitGrid, .calloutRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.fitCard, .calloutCard { padding: clamp(1.75rem, 3vw, 2.5rem); }
+.fitGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.fitCard { padding: clamp(1.75rem, 3vw, 2.5rem); }
 .fitCard:first-child { border-color: #bee6d5; background: #f8fdfa; }
 .fitList { margin: 0; padding-left: 1.25rem; color: #59635e !important; line-height: 1.6; }
-.fitList li::marker { color: #00bc7d; }
+.fitList li::marker { color: #1bbc48; }
 .fitList li + li { margin-top: 0.55rem; }
-.clientTabs { margin-top: 0.25rem; }
-.clientTabs :global(.tabs) { margin-bottom: 0.75rem; border-bottom: 1px solid #e5e7eb; }
-.clientTabs :global(.tabs__item) { font-weight: 650; }
-.codeBlock { margin: 0; overflow: auto; border-radius: 0.75rem; padding: 1rem; background: #09090b; color: #fff; font-size: 0.88rem; line-height: 1.55; }
 
 @media screen and (max-width: 996px) {
-  .heroBanner { padding: 4.25rem 1rem; }
+  .heroBanner { padding: 3rem 1rem 4.25rem; }
   .heroInner { grid-template-columns: 1fr; gap: 2.5rem; }
   .heroContent { text-align: center; }
   .heroTitle { max-width: 12ch; margin-right: auto; margin-left: auto; }
   .heroSubtitle { margin-right: auto; margin-left: auto; }
   .buttons { justify-content: center; }
-  .heroMedia { max-width: 34rem; margin: 0 auto; }
+  .heroMedia { width: 100%; max-width: 38rem; margin: 0 auto; }
   .proofGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cardGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media screen and (max-width: 640px) {
   .heroTitle { font-size: 3.2rem; }
-  .heroMedia { padding: 1rem; border-radius: 1.25rem; }
-  .proofGrid, .cardGrid, .fitGrid, .calloutRow { grid-template-columns: 1fr; }
+  .heroMedia { border-radius: 1.25rem; }
+  .proofGrid, .cardGrid, .fitGrid { grid-template-columns: 1fr; }
   .advantageCard { padding: 1.6rem; }
 }
-
-/* Let the example scroll within its grid cell on narrow screens. */
-.calloutCard { min-width: 0; }
 
 .footerActions :global(.button) { max-width: 100%; white-space: normal; }
 

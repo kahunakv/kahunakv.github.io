@@ -1,6 +1,6 @@
 # Single-Key Script Fast Path
 
-Counters, flags, rate limiters, and temporary coordination state usually come down to the same short script: read one [ephemeral](/docs/glossary/#durability) key, decide, and write it back, the kind of job you might give a Redis Lua script. Kahuna recognizes this shape automatically and runs it with fewer internal steps than a general transaction. You write the script as usual; there is nothing to enable.
+Counters, flags, rate limiters, and temporary coordination state usually come down to the same short script: read one [ephemeral](/docs/glossary/#durability) key, decide, and write it back, the kind of job you might give a Redis Lua script. Kahuna recognizes this shape automatically and runs it with fewer internal steps than a general transaction. You write the script as usual, without enabling anything.
 
 The optimization changes cost, not behavior. The same script result, lock behavior, rollback behavior, and key state are preserved.
 

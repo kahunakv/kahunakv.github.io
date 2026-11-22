@@ -32,7 +32,7 @@ spec:
 
 These are fields to add to the complete cluster definition below. Starting with more instances than the [replication factor](/docs/glossary/#replica-and-replication-factor) (copies of each partition) avoids an initial conversion from full replication, where every node stores every partition: four instances with three data replicas is a suitable starting topology. Set traffic targets from your workload; they are not throughput guarantees.
 
-Prefer a fixed size? Set `spec.replicas` with autoscaling disabled. [Switching back to manual control](#scale-manually-or-pause-autoscaling) takes one patch. The operator still performs the membership work; you do not resize individual containers or remove cluster members yourself.
+For a fixed size, set `spec.replicas` with autoscaling disabled. [Switching back to manual control](#scale-manually-or-pause-autoscaling) takes one patch. The operator still performs the membership work; you do not resize individual containers or remove cluster members yourself.
 
 ## Scheduled Full and Incremental Backups
 

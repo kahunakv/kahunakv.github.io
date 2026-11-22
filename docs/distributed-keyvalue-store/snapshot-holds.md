@@ -185,6 +185,8 @@ On upgrade, a recorded whole-partition install without coverage metadata is cons
 
 ## Operational Notes
 
+Persistent historical reads below the backend's recorded prune floor return `SnapshotTooOld`, distinct from the `MustRetry` used for transfer coverage or temporary fences. Acquiring a hold afterward cannot undo that floor. See [historical read limits](/docs/distributed-keyvalue-store/revisions/#historical-read-limits).
+
 - Renew well before the lease expires. If the holder stops renewing, the hold becomes purge-eligible. Protection ends when replicated removal commits; do not depend on a delay between expiry and purge.
 - After a full-cluster restart, renew important holds promptly so they survive the startup grace window.
 - Choose lease durations that are coarse enough to avoid making renewals a hot path.
@@ -205,6 +207,7 @@ Snapshot holds publish metrics under the `Kahuna` meter:
 | `kahuna.snapshot_floor.missing_protected_version_total` | Fault counter that should remain `0`; it increments if cleanup ever tries to remove a floor-protected revision. |
 | `kahuna.kv.snapshot_installed_history_refused_total` | Historical reads refused because a whole-partition install did not carry the requested timestamp. |
 | `kahuna.kv.snapshot_range_history_refused_total` | Historical reads refused by a moved range's recorded history coverage. |
+| `kahuna.kv.snapshot_pruned_history_refused_total` | Persistent historical reads refused with `SnapshotTooOld` because retention already pruned history they could need. |
 
 Alert if `kahuna.snapshot_floor.missing_protected_version_total` becomes non-zero. Use live hold count and effective floor age to understand how much history clients are pinning.
 

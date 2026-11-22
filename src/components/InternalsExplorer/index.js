@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import Heading from '@theme/Heading';
@@ -67,7 +67,7 @@ function Diagram({story, step}) {
   const nodes = Object.fromEntries(layout.map(([id, , , x, y]) => [id, {x: x + 90, y: y + 52}]));
   const markerId = `${story.id}-arrow`;
   return (
-    <svg className={styles.diagram} viewBox={isSequence ? '0 0 700 155' : '0 0 700 440'} role="img" aria-label={`${story.label}: ${step.title}. ${step.text}`}>
+    <svg className={styles.diagram} viewBox={isSequence ? '0 0 700 155' : '0 50 700 390'} role="img" aria-label={`${story.label}: ${step.title}. ${step.text}`}>
       <defs><marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#53e9ab" /></marker></defs>
       <g aria-hidden="true">
         {step.messages.map(([from, to, label], index) => {
@@ -102,9 +102,10 @@ export default function InternalsExplorer() {
   const [visible, setVisible] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
   const sectionRef = useRef(null);
-  const controlsRef = useRef(null);
   const story = stories[storyIndex];
   const step = story.steps[stepIndex];
+  const lastStep = stepIndex === story.steps.length - 1;
+  const running = playing && visible && pageVisible;
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -123,17 +124,28 @@ export default function InternalsExplorer() {
   }, []);
 
   useEffect(() => {
-    if (!playing || !visible || !pageVisible) return undefined;
+    if (!running) return undefined;
     const timer = window.setTimeout(() => {
-      if (stepIndex === story.steps.length - 1) setPlaying(false);
+      if (lastStep) setPlaying(false);
       else setStepIndex((index) => index + 1);
     }, 9000);
     return () => window.clearTimeout(timer);
-  }, [playing, visible, pageVisible, stepIndex, storyIndex, story.steps.length]);
+  }, [running, lastStep, stepIndex, storyIndex]);
+
+  function selectStory(index) {
+    setStoryIndex(index);
+    setStepIndex(0);
+    setPlaying(false);
+  }
 
   function selectStep(index) {
     setPlaying(false);
     setStepIndex(index);
+  }
+
+  function togglePlay() {
+    if (!playing && lastStep) setStepIndex(0);
+    setPlaying(!playing);
   }
 
   return (
@@ -141,56 +153,112 @@ export default function InternalsExplorer() {
       <div className="container">
         <div className={styles.heading}>
           <p className={styles.eyebrow}>Inside Kahuna</p>
-          <Heading as="h2" id="inside-kahuna">Follow one request, step by step.</Heading>
-          <p>Choose a task, then use Next step to follow it at your own pace. Each numbered message shows who sends what. These are illustrated examples of persistent operations, not a live cluster.</p>
+          <Heading as="h2" id="inside-kahuna" className={styles.title}>Follow one request, step by step</Heading>
+          <p className={styles.subtitle}>Choose a task, then step through it at your own pace. Each numbered message shows who sends what. These are illustrated examples of persistent operations, not a live cluster.</p>
         </div>
-        <div className={styles.explorer}>
-          <div className={styles.topbar}>
-            <div className={styles.choices} role="group" aria-label="Choose a walkthrough">
-              {stories.map((item, index) => <button type="button" key={item.id} aria-pressed={index === storyIndex} onClick={() => {setStoryIndex(index); setStepIndex(0); setPlaying(false);}}><span>0{index + 1}</span>{item.label}</button>)}
-            </div>
-            <span className={styles.exampleLabel}>INTERACTIVE WALKTHROUGH</span>
-          </div>
-          <div className={styles.storyHeader}>
-            <Heading as="h3">{story.title}</Heading>
-            <p>{story.intro}</p>
-          </div>
-          <div ref={controlsRef} className={styles.controls} aria-label="Walkthrough controls" role="group">
-            <button type="button" disabled={stepIndex === 0} onClick={() => selectStep(stepIndex - 1)}>← Back</button>
-            <span className={styles.counter}>Step {stepIndex + 1} of {story.steps.length}</span>
-            <button type="button" className={styles.nextButton} onClick={() => selectStep(stepIndex === story.steps.length - 1 ? 0 : stepIndex + 1)}>{stepIndex === story.steps.length - 1 ? 'Restart ↺' : 'Next step →'}</button>
-            <button type="button" className={styles.playButton} onClick={() => {if (!playing && stepIndex === story.steps.length - 1) setStepIndex(0); setPlaying(!playing);}}><span aria-hidden="true">{playing ? 'Ⅱ' : '▷'}</span>{playing ? 'Pause autoplay' : 'Autoplay'}</button>
-          </div>
-          <div className={styles.body}>
-            <div className={styles.visual} data-running={playing && visible && pageVisible}>
-              <div className={styles.visualHeader}><span className={styles.statusDot} />STEP {stepIndex + 1} OF {story.steps.length}<span className={styles.sceneName}>{story.label}</span></div>
-              <div className={styles.sceneCaption} aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
-                <Heading as="h4">{stepIndex + 1}. {step.title}</Heading>
-                <p>{step.text}</p>
-              </div>
-              <p className={styles.diagramLegend}>{story.id === 'sequences' ? 'The sequence and saved requests belong to Kahuna.' : 'Leader = server handling this key. Replicas = servers keeping copies.'}<span className={styles.diagramHint}> Highlighted cards take part in this step.</span></p>
-              <Diagram story={story} step={step} />
-              <details className={styles.mobileState}>
-                <summary>Inspect state on each node</summary>
-                <dl>{story.nodes.map(([id, title], index) => <div key={id}><dt>{title}</dt><dd>{step.values[index]}</dd></div>)}</dl>
-              </details>
-              <ol className={styles.messages} aria-label="Messages in this step">
-                {step.messages.map(([from, to, label], index) => <li key={`${from}-${to}`}><span className={styles.messageBadge} aria-hidden="true">{index + 1}</span><span>{story.nodes.find(([id]) => id === from)[1]} → {story.nodes.find(([id]) => id === to)[1]}</span><strong>{label}</strong></li>)}
-              </ol>
-              <div className={styles.console}><span aria-hidden="true">›</span><code>{step.code}</code></div>
-            </div>
-            <div className={styles.narrative}>
-              <details className={styles.stepPicker} open>
-              <summary>Jump to a step</summary>
-              <ol className={styles.steps}>
-                {story.steps.map((item, index) => <li key={item.title}><button type="button" aria-current={index === stepIndex ? 'step' : undefined} onClick={() => {selectStep(index); if (window.matchMedia('(max-width: 996px)').matches) controlsRef.current.scrollIntoView({block: 'start'});}}><span className={styles.stepNumber}>{index + 1}</span>{item.title}</button></li>)}
-              </ol>
-              </details>
-              <p className={styles.description}>{story.takeaway}</p>
-              <Link className={styles.docsLink} to={story.link}>{story.linkLabel} <span aria-hidden="true">↗</span></Link>
-            </div>
-          </div>
 
+        <div className={styles.toolbar}>
+          <div className={styles.segmented} role="group" aria-label="Choose a walkthrough">
+            {stories.map((item, index) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={index === storyIndex}
+                className={clsx(styles.segment, index === storyIndex && styles.segmentActive)}
+                onClick={() => selectStory(index)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.controls} role="group" aria-label="Walkthrough controls">
+            <button type="button" className={styles.controlButton} disabled={stepIndex === 0} onClick={() => selectStep(stepIndex - 1)}>
+              ← Back
+            </button>
+            <button type="button" className={styles.nextButton} onClick={() => selectStep(lastStep ? 0 : stepIndex + 1)}>
+              {lastStep ? 'Restart ↺' : 'Next step →'}
+            </button>
+            <button type="button" className={styles.controlButton} aria-pressed={playing} onClick={togglePlay}>
+              <span aria-hidden="true">{playing ? 'Ⅱ' : '▷'}</span> {playing ? 'Pause' : 'Autoplay'}
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.layout}>
+          <ol className={styles.stepList} aria-label="Steps">
+            {story.steps.map((item, index) => (
+              <li key={item.title}>
+                <button
+                  type="button"
+                  aria-current={index === stepIndex ? 'step' : undefined}
+                  className={clsx(styles.stepButton, index === stepIndex && styles.stepActive, index < stepIndex && styles.stepDone)}
+                  onClick={() => selectStep(index)}>
+                  <span className={styles.stepNumber}>{index + 1}</span>
+                  <span className={styles.stepTitle}>{item.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+
+          <div className={styles.main}>
+            <div className={styles.window} data-running={running}>
+              <div className={styles.windowBar}>
+                <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>
+                <span className={styles.windowTitle}>{story.label}</span>
+                <span className={styles.badge}>
+                  <span className={clsx(styles.badgeDot, running && styles.badgeDotLive)} aria-hidden="true" />
+                  Step {stepIndex + 1} of {story.steps.length}
+                </span>
+              </div>
+              <div className={styles.progress} aria-hidden="true">
+                <span style={{width: `${((stepIndex + 1) / story.steps.length) * 100}%`}} />
+              </div>
+
+              <div className={styles.stage}>
+                <div key={`${story.id}-${stepIndex}`} className={styles.caption} aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
+                  <Heading as="h4">{step.title}</Heading>
+                  <p>{step.text}</p>
+                </div>
+                <Diagram story={story} step={step} />
+                <details className={styles.mobileState}>
+                  <summary>Inspect state on each node</summary>
+                  <dl>{story.nodes.map(([id, title], index) => <div key={id}><dt>{title}</dt><dd>{step.values[index]}</dd></div>)}</dl>
+                </details>
+                <ol className={styles.messages} aria-label="Messages in this step">
+                  {step.messages.map(([from, to, label], index) => (
+                    <li key={`${from}-${to}`}>
+                      <span className={styles.messageBadge} aria-hidden="true">{index + 1}</span>
+                      <span className={styles.messageRoute}>{story.nodes.find(([id]) => id === from)[1]} → {story.nodes.find(([id]) => id === to)[1]}</span>
+                      <strong>{label}</strong>
+                    </li>
+                  ))}
+                </ol>
+                <p className={styles.legend}>
+                  {story.id === 'sequences'
+                    ? 'The sequence and saved requests belong to Kahuna.'
+                    : 'Leader = server handling this key. Replicas = servers keeping copies.'}
+                  <span className={styles.legendHint}> Highlighted cards take part in this step.</span>
+                </p>
+              </div>
+
+              <div className={styles.windowFooter}>
+                <span className={styles.prompt} aria-hidden="true">›</span>
+                <code>{step.code}</code>
+              </div>
+            </div>
+
+            <div className={styles.notes}>
+              <div className={styles.note}>
+                <p className={styles.noteEyebrow}>The scenario</p>
+                <Heading as="h3" className={styles.noteTitle}>{story.title}</Heading>
+                <p className={styles.noteText}>{story.intro}</p>
+              </div>
+              <div className={styles.note}>
+                <p className={styles.noteEyebrow}>What to remember</p>
+                <p className={styles.noteText}>{story.takeaway}</p>
+                <Link className={styles.noteLink} to={story.link}>{story.linkLabel} →</Link>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

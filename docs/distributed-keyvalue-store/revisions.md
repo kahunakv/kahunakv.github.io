@@ -1,6 +1,6 @@
 # Revisions
 
-A **revision** is a key's version number. Every write increases it, so you can answer two questions about a key: *has it changed since I read it?* and *what did it look like before?* It plays the same role as a version column that a SQL application checks for optimistic concurrency, except that Kahuna maintains it for every key and can also return older values. Use revisions to:
+A **revision** is a key's version number. Every write increases it, so you can tell whether a key changed since you read it and see its earlier values. It plays the same role as a version column that a SQL application checks for optimistic concurrency, except that Kahuna maintains it for every key and can also return older values. Use revisions to:
 
 - **Update safely under concurrency.** Write only if the key is still at the revision you read ([compare-and-set](/docs/distributed-keyvalue-store/cas/)), so two clients cannot silently overwrite each other's changes.
 - **Detect changes cheaply.** Compare a stored revision number with the current one instead of comparing whole values.
@@ -143,6 +143,10 @@ Old revisions are not kept forever, and retention depends on the key's durabilit
 
 Learn more in [Durability Levels](/docs/architecture/durability-levels/).
 
+Age retention preserves the newest revision committed before the cutoff and every newer revision, subject to other configured retention limits and hold protection. For example, with a one-hour window, a value written two hours ago and replaced one minute ago is still needed for a read five minutes ago. RocksDB and SQLite keep that boundary value rather than removing it based only on its creation time. Cleanup deletes older rows first so a bounded pass does not leave holes in retained history.
+
 ## Historical Read Limits
 
 A historical read can wait for a live writer or return a retryable `MustRetry` instead of answering from incomplete history, and `AS OF` does not freeze expiration. The exact rules are in [fixed-timestamp reads](/docs/distributed-keyvalue-store/read-and-lock-semantics/#fixed-timestamp-reads). How `EXTEND` and other mutations at the same revision are ordered is described in [committed intents and newer heads](/docs/distributed-keyvalue-store/read-and-lock-semantics/#committed-intents-and-newer-heads).
+
+A persistent `AS OF` read below the backend's durable pruned-history floor returns `SnapshotTooOld` (116), including point reads, existence checks, and scans. This floor applies across the backend, even if a particular key still has older rows. A failed scan page is propagated as an error, without presenting an incomplete scan as success. Retrying the same old timestamp does not restore history; use a newer timestamp or report that the requested historical view is unavailable. Acquire a [snapshot hold](/docs/distributed-keyvalue-store/snapshot-holds/) before relying on a long-lived view.

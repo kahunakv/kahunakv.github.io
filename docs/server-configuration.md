@@ -14,9 +14,17 @@ Most options have safe defaults, and a typical deployment sets only a few groups
 
 The remaining sections are for tuning. Change those options after you measure a specific problem, not in advance.
 
-Boolean options are bare switches: passing the flag turns the option on, and the CLI cannot express `false`. Options whose default is enabled therefore cannot be turned off from the command line. Check-quorum, the shared executor pool, auto-rejoin, and quiescence each have an environment variable that turns them off, listed in their rows.
-
 See [Backend I/O Scheduler](/docs/backend-io-scheduler/) for how backend read/write pools relate to Raft WAL I/O.
+
+## Boolean Option Values
+
+The following default-on options require an explicit `true` or `false` when supplied: `--raft-enable-shared-executor-pool`, `--raft-enable-check-quorum`, `--raft-wal-single-fsync-commit`, `--raft-backfill-enabled`, `--raft-enable-auto-rejoin`, `--raft-enable-quiescence`, `--raft-fan-out-before-local-write`, `--raft-follower-apply-in-own-turn`, and `--fail-fast-on-oom`. Omitting them keeps them enabled; a bare flag is a parsing error. For example:
+
+```bash
+kahuna-server --raft-wal-single-fsync-commit false
+```
+
+Update deployment arguments that previously passed these as bare switches. Other boolean switches retain their own documented syntax.
 
 ## Network and TLS
 
@@ -212,7 +220,7 @@ Replication factor controls which nodes host each partition. `0` keeps the defau
 | `--cache-entries-to-remove` | Maximum entries removed by cleanup paths that use this cap. Values less than or equal to `0` are normalized from the key/value collection batch size. | `100` |
 | `--dirty-objects-writer-delay` | Delay between dirty object writer flush passes, in milliseconds. | `200` |
 | `--checkpoint-interval` | Period, in seconds, at which dirty partitions checkpoint after flushes so the Raft WAL retention floor can advance and old log entries can compact. | `30` |
-| `--fail-fast-on-oom` | Fail fast on `OutOfMemoryException`. If disabled in a custom/embedded configuration, the fatal fault still leaves readiness false. | `true` |
+| `--fail-fast-on-oom` | Fail fast on `OutOfMemoryException`. If disabled with `false` or in an embedded configuration, the fatal fault still leaves readiness false. | `true` |
 | `--oom-restart-breaker-threshold` | Consecutive early-recovery OOM exits under the same managed heap limit that trip the breaker on the next start. The node restores and votes but withholds candidacy and readiness. `0` disables the breaker, not exit recording. See [recovery steps](/docs/snapshot-and-raft-recovery/#repeated-out-of-memory-restarts). | `3` |
 
 ## Client Request Limits
@@ -395,7 +403,7 @@ Snapshot receive staging, deadline, compatibility, and compression flags (`--raf
 | `--raft-proposal-timeout` | Maximum milliseconds a write caller waits for a Raft proposal to reach quorum before the call returns `ProposalTimeout`. | `10000` |
 | `--raft-wal-stall-step-down-timeout` | Maximum milliseconds a leader's own WAL write may stay unanswered before it steps down in the same term. Values less than or equal to `0` disable the watchdog and candidacy gate. | `3000` |
 | `--raft-wal-stall-warn-threshold` | Age in milliseconds after which a pending local WAL write is logged as a stall. Peers also use this signal to avoid entry-carrying backfill and snapshot transfers to a stalled node. Values less than or equal to `0` disable local log lines only. | `500` |
-| `--raft-enable-check-quorum` | Keep the Raft check-quorum step-down enabled. A leader that has not heard same-term acknowledgement from a majority for the check-quorum window steps down instead of serving from stale leadership. The server switch is on by default; set `KAHUNA_CHECK_QUORUM=0` to disable it. | enabled |
+| `--raft-enable-check-quorum` | Keep the Raft check-quorum step-down enabled. A leader that has not heard same-term acknowledgement from a majority for the check-quorum window steps down instead of serving from stale leadership. Enabled by default; pass `--raft-enable-check-quorum false` or set `KAHUNA_CHECK_QUORUM=0` to disable it. | enabled |
 | `--raft-check-quorum-interval-multiplier` | Heartbeat intervals without majority acknowledgement before check-quorum steps down a leader. `0` derives the window from the start election timeout. Explicit values must be at least `2` and keep `heartbeat interval * multiplier` at or below the start election timeout. | `0` |
 | `--raft-self-repair-peer-down-grace` | How long promotion-gate self-repair waits while a voter peer is not alive before gap-skipping committed drain or orphaned-tail truncation proceeds, in milliseconds. `0` disables the grace. | `30000` |
 | `--raft-check-leader-interval` | Leader check interval in milliseconds. | `250` |
@@ -470,7 +478,7 @@ Admission/initialization and learner promotion have separate join budgets. Promo
 | Command Line Option | Description | Default Value |
 |---------------------|-------------|---------------|
 | `--raft-backfill-threshold` | Committed-entry lag that triggers active follower backfill. | `10` |
-| `--raft-backfill-enabled` | Enable leader catch-up batches and snapshot fallback for lagging followers. Enabled by default; the server CLI cannot turn it off. | enabled |
+| `--raft-backfill-enabled` | Enable leader catch-up batches and snapshot fallback for lagging followers. Enabled by default; pass `false` to disable. | enabled |
 | `--raft-max-backfill-entries-per-round` | Maximum committed entries sent to one stale follower per heartbeat interval. | `128` |
 | `--raft-max-backfill-bytes-per-round` | Maximum serialized bytes sent to one stale follower per backfill round, in addition to the entry limit. | `4194304` |
 | `--raft-follower-saturation-backoff` | Milliseconds a leader waits before retrying backfill to a peer that reported a saturated WAL queue. | `1000` |

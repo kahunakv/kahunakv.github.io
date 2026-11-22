@@ -3,10 +3,8 @@ import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
-import CodeBlock from '@theme/CodeBlock';
-import Tabs from '@theme/Tabs';
-import TabItem from '@theme/TabItem';
 import InternalsExplorer from '../components/InternalsExplorer';
+import CodeShowcase from '../components/CodeShowcase';
 import styles from './index.module.css';
 
 const proofPoints = [
@@ -71,8 +69,8 @@ const advantageCards = [
     icon: 'cpu',
     title: 'Fast enough for hot paths',
     description:
-      'Single-node can reach 290k req/s for ephemeral workloads',
-    link: '/docs/benchmarking#recent-local-results',
+      'One node on a laptop answers 700k reads per second in memory and commits 44k durable writes per second.',
+    link: '/docs/benchmarking#current-numbers',
     linkLabel: 'See benchmark details →',
   },
   {
@@ -112,47 +110,6 @@ const fitCards = [
     ],
   },
 ];
-
-const dotnetExampleCode = `using Kahuna.Client;
-
-var client = new KahunaClient(new[]
-{
-    "https://kahuna-1.internal:8082",
-    "https://kahuna-2.internal:8082",
-    "https://kahuna-3.internal:8082"
-});
-
-await using KahunaLock jobLock = await client.GetOrCreateLock(
-    "jobs/invoice-2048",
-    expiry: TimeSpan.FromSeconds(30),
-    wait: TimeSpan.FromSeconds(5),
-    retry: TimeSpan.FromMilliseconds(200)
-);
-
-if (jobLock.IsAcquired)
-    await ProcessInvoice(2048);
-`;
-
-const typescriptExampleCode = `import { KahunaClient } from "kahuna-client";
-
-await using client = new KahunaClient({
-  endpoints: [
-    "https://kahuna-1.internal:8082",
-    "https://kahuna-2.internal:8082",
-    "https://kahuna-3.internal:8082"
-  ]
-});
-
-await using jobLock = await client.acquireLock("jobs/invoice-2048", {
-  expiry: 30_000,
-  wait: 5000,
-  retry: 200
-});
-
-if (jobLock.acquired) {
-  await processInvoice(2048);
-}
-`;
 
 function Icon({name}) {
   const commonProps = {
@@ -266,11 +223,15 @@ function HomepageHeader() {
           </div>
         </div>
         <div className={styles.heroMedia} aria-hidden="true">
-          <img
-            src="/img/front-page-logo.png"
-            alt=""
-            className={styles.heroLogo}
-          />
+          <div className={styles.heroScene}>
+            <img src="/img/hero-laptop.png" alt="" className={styles.heroLaptop} />
+            <span className={styles.heroCursor} />
+            <div className={styles.heroChameleon}>
+              <img src="/img/hero-chameleon.png" alt="" className={styles.heroBody} />
+              <img src="/img/hero-chameleon-pupil.png" alt="" className={styles.heroPupil} />
+              <span className={styles.heroEyelid}><span /></span>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -346,51 +307,10 @@ export default function Home() {
           <div className="container">
             <SectionHeading
               eyebrow="Example"
-              title="What using it looks like"
-              subtitle="Start a node, pick storage, and claim a resource"
+              title="The same code on one node or a full cluster"
+              subtitle="Start with one node on your laptop. To move to a replicated cluster, add endpoints. Pick a building block to see the client code."
             />
-            <div className={styles.calloutRow}>
-              <div className={styles.calloutCard}>
-                <div className={styles.cardHeader}>
-                  <span className={styles.cardIcon}>
-                    <Icon name="cpu" />
-                  </span>
-                  <Heading as="h3" className={styles.cardTitle}>
-                    Cluster client
-                  </Heading>
-                </div>
-                <Tabs groupId="front-page-client" className={styles.clientTabs}>
-                  <TabItem value="dotnet" label=".NET">
-                    <CodeBlock language="csharp" className={styles.codeBlock}>
-                      {dotnetExampleCode}
-                    </CodeBlock>
-                  </TabItem>
-                  <TabItem value="typescript" label="TypeScript">
-                    <CodeBlock language="typescript" className={styles.codeBlock}>
-                      {typescriptExampleCode}
-                    </CodeBlock>
-                  </TabItem>
-                </Tabs>
-              </div>
-              <div className={styles.calloutCard}>
-                <div className={styles.cardHeader}>
-                  <span className={styles.cardIcon}>
-                    <Icon name="spark" />
-                  </span>
-                  <Heading as="h3" className={styles.cardTitle}>
-                    What this buys you
-                  </Heading>
-                </div>
-                <p className={styles.cardDescription}>
-                  One worker owns the job. The cluster replicates the lock state, and the
-                  lease expires if the owner dies or stops renewing it.
-                </p>
-                <p className={styles.cardDescription}>
-                  Clients can connect through any healthy endpoint while Kahuna handles
-                  consensus, failover, and the ordered write path behind the API.
-                </p>
-              </div>
-            </div>
+            <CodeShowcase Icon={Icon} />
             <div className={styles.footerActions}>
               <Link className="button button--primary button--lg" to="/docs/distributed-locks">
                 Explore locks

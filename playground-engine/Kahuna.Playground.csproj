@@ -29,7 +29,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Kahuna.Core" Version="1.16.1" />
+    <PackageReference Include="Kahuna.Core" Version="1.17.3" />
   </ItemGroup>
 
 </Project>

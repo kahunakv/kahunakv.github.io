@@ -33,17 +33,17 @@ Installing a snapshot is a recoverable replacement, not a single transaction ove
 
 ## Snapshot Options
 
-This is the reference for snapshot transfer options. Server durations are **milliseconds** on the command line; embedded durations are `TimeSpan`. Nullable embedded options use Kommander defaults, except that disk staging raises the default receive cap and transfer-step timeout as shown below. Server defaults remain unchanged even with disk staging enabled.
+This is the reference for snapshot transfer options. Server durations are **milliseconds** on the command line; embedded durations are `TimeSpan`. Nullable embedded options use Kommander defaults, except that disk staging raises the default receive cap and transfer-step timeout as shown below. The table’s server defaults apply to the clustered server. A standalone server uses the embedded configuration path: it forwards `--raft-snapshot-staging-directory`, leaves snapshot bounds and timeouts unset, and derives the disk-staged defaults. Those bound/timeout CLI overrides are currently not forwarded in standalone mode; an embedded host can set them explicitly.
 
 | Server flag | Embedded option | Default | Meaning |
 |---|---|---|---|
-| `--raft-snapshot-max-pending-bytes` | `RaftSnapshotMaxPendingBytes` | Server: 512 MiB. Embedded: 64 GiB with disk staging, otherwise 512 MiB. | Total staged bytes across receive sessions, on disk and in memory together, including installing sessions. Must be positive. |
+| `--raft-snapshot-max-pending-bytes` | `RaftSnapshotMaxPendingBytes` | Clustered server: 512 MiB. Embedded: 64 GiB with disk staging, otherwise 512 MiB. | Total staged bytes across receive sessions, on disk and in memory together, including installing sessions. Must be positive. |
 | `--raft-snapshot-max-pending-sessions` | `RaftSnapshotMaxPendingSessions` | 8 | Concurrent receive sessions across all partitions. Older inactive sessions can be evicted after the cap. Must be positive. |
 | `--raft-snapshot-receive-session-ttl` | No corresponding option | 30 s | Idle receive-session lifetime before the receiver drops its buffered bytes. |
 | `--raft-snapshot-staging-directory` | `RaftSnapshotStagingDirectory` | See below | Private per-node directory for spilling received bytes. |
 | `--raft-snapshot-staging-memory-bytes` | `RaftSnapshotStagingMemoryBytes` | 64 MiB | Resident staged-byte budget with a staging directory; zero stages entirely on disk. Ignored without a directory. Must be nonnegative. |
 | `--raft-snapshot-chunk-ack-timeout` | `RaftSnapshotChunkAckTimeout` | 15 s | Bound a chunk acknowledgement or install-status call; not a total install deadline. |
-| `--raft-snapshot-transfer-step-timeout` | `RaftSnapshotTransferStepTimeout` | Server: 120 s. Embedded: 15 min with disk staging, otherwise 120 s. | Bound lack of progress in export, stream reads, sends, or the install's reported bytes read; not total transfer/install duration. The complete export is one step. |
+| `--raft-snapshot-transfer-step-timeout` | `RaftSnapshotTransferStepTimeout` | Clustered server: 120 s. Embedded: 15 min with disk staging, otherwise 120 s. | Bound lack of progress in export, stream reads, sends, or the install's reported bytes read; not total transfer/install duration. The complete export is one step. |
 | `--raft-lost-acknowledged-entries-policy` | `RaftLostAcknowledgedEntriesPolicy` | `Quarantine` | Policy after acknowledged log entries disappear; `AcceptAndLog` accepts loss. See [recovery semantics](#lost-acknowledged-wal-entries). |
 | `--raft-reseed-request-timeout` | No corresponding option | 180 s | Bounds a requested repair's apply hold and the leader's pending checkpoint request. |
 | `--raft-allow-legacy-snapshot-senders` | No corresponding option | disabled | Accept snapshot chunks from older senders that omit session metadata. Use only for temporary mixed-version upgrades. |
@@ -55,7 +55,7 @@ Snapshot rescue, export-retry caching, and live-replica compaction holds are lea
 
 ### Receive Staging
 
-The server default is no staging directory, so all staged bytes remain in memory. Embedded nodes with `Storage = "sqlite"` or `"rocksdb"` and a `StoragePath` default to `{StoragePath}/snapshot-staging_{StorageRevision}`; other embedded nodes default to memory staging. An explicit embedded staging directory must be nonblank and overrides this choice. `EmbeddedKahunaCluster.CreateInMemoryAsync` gives each member a subdirectory named for that member under an explicit base staging directory; the cluster still uses memory backend and WAL storage. Without a fixed `StorageRevision`, the automatic staging directory gets a fresh GUID on each construction; use a stable revision when reopening stored state.
+The clustered server defaults to no staging directory, so all staged bytes remain in memory. A standalone server uses the embedded automatic staging directory when its backend keeps data on disk. Embedded nodes with `Storage = "sqlite"` or `"rocksdb"` and a `StoragePath` default to `{StoragePath}/snapshot-staging_{StorageRevision}`; other embedded nodes default to memory staging. An explicit embedded staging directory must be nonblank and overrides this choice. `EmbeddedKahunaCluster.CreateInMemoryAsync` gives each member a subdirectory named for that member under an explicit base staging directory; the cluster still uses memory backend and WAL storage. Without a fixed `StorageRevision`, the automatic staging directory gets a fresh GUID on each construction; use a stable revision when reopening stored state.
 
 Directories must be private to one node: Kommander deletes spill files there at startup. Distinct storage revisions provide distinct automatic directories when hosts share a storage path. Receive staging limits staged-byte residency, not decoded stores, backend caches, or total heap; sender export buffers spill separately. A spill-file write failure fails that receive session and causes sender retries. Size the pending cap above the largest expected partition snapshot even when staging on disk, allowing for concurrent sessions. Budget disk for installed state, received snapshots, and outgoing exports.
 
@@ -109,7 +109,7 @@ var options = new EmbeddedKahunaOptions
 };
 ```
 
-The equivalent server staging/deadline settings require an explicit directory:
+The equivalent clustered-server staging/deadline settings require an explicit directory:
 
 ```bash
 kahuna-server \

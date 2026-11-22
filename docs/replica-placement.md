@@ -66,7 +66,7 @@ kahuna-server \
   --raft-max-concurrent-replica-transfers 1
 ```
 
-The rebalancer repairs under-replicated partitions, trims over-replicated partitions, and smooths replica-count skew. It has its own controller interval, `--raft-placement-pass-interval`, so it does not require the leader balancer to be enabled.
+The rebalancer repairs under-replicated partitions, trims over-replicated partitions, and smooths replica-count skew. It runs on its own controller interval, `--raft-placement-pass-interval`, without requiring the leader balancer.
 
 Repair and balance are budgeted separately. Repair moves restore durability after a node leaves or fails and are controlled by `--raft-max-concurrent-replica-repairs`. Balance moves smooth replica-count skew and are controlled by `--raft-max-concurrent-replica-transfers`. `--raft-max-replica-moves-per-pass` caps how many new moves can start during one pass across both priorities.
 

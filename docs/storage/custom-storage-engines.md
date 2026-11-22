@@ -187,7 +187,7 @@ The other members have defaults. Override them when your engine can do better or
 | `GetFailStopReason` | No fault | Reporting permanent backend corruption. Kahuna refuses requests with `StorageCorrupt` and contains the node when a fault is latched. |
 | `KeepsDurabilityFloors` | `false` | Reporting floor `0` for an empty floor-tracking store, so recovery cannot skip a missing application prefix. |
 | `SupportsStoreIdentity`, `GetStoreIdentity`, `WriteStoreIdentity`, `HoldsDurableState` | No identity support | Detecting foreign stores and empty replacement directories before trusting their durability floors. See [node identity](/docs/storage/overview/#storage-damage-and-node-identity). |
-| `GetPrunedHistoryFloor` | No history was pruned | Making backups fail safely when pruned history makes an exact cut impossible. Override it if your engine prunes history. |
+| `GetPrunedHistoryFloor` | No history was pruned | Refuses persistent historical reads below the floor with `SnapshotTooOld`, and makes backups fail safely when pruning prevents an exact cut. Override it if your engine prunes history; advance the durable floor with the deletions. |
 | `GetKeyValues`, `GetKeyValueWithRecentRevisions`, `GetKeyValueByPrefixAtOrBefore` | Built from the required reads | Faster batch reads and historical bucket and prefix reads. |
 
 An engine that throws in its checkpoint members, like the example, works for reads and writes, but backups and restores fail on it.

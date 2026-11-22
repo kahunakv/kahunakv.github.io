@@ -263,6 +263,16 @@ await session.Commit();
 
 Call `Commit` explicitly when the work should become visible. Disposing a still-pending session rolls it back, which makes `await using` a safety net for exceptions and early returns.
 
+For an optimistic read-modify-write on a contended key, the .NET session can wait briefly for a foreign write intent before choosing the revision to read:
+
+```csharp
+KahunaKeyValue item = await session.GetKeyValue(
+    "inventory/widget-42",
+    new KeyValueIntentWait(LimitMs: 500, HoldsLocks: false));
+```
+
+Use `HoldsLocks: true` if the session already holds any lock or staged write. On timeout or a waiter limit, the read uses its ordinary behavior; waiting does not guarantee the following write commits. See [bounded waiting and conflict controls](/docs/distributed-keyvalue-store/read-and-lock-semantics/#bounded-waiting-before-the-first-read) for limits, early-abort flags, and embedded read-floor validation.
+
 The session exposes `Status`, `TransactionId`, `Handle`, and `RecordAnchorKey` for diagnostics and advanced integrations. Most applications should keep using the session object and let the SDK carry the routing identity.
 
 A transaction can abort on a conflict, or when it meets another transaction's exclusive lock under pessimistic locking. Retry it from the client.

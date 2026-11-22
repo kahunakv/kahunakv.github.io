@@ -67,6 +67,34 @@ not a shared read timestamp. Transactional scans also record observations, but c
 infer predicate stability from per-key pins alone: range locking and finalize validation govern
 scan dependencies.
 
+### Bounded Waiting Before the First Read
+
+For an optimistic read-modify-write, waiting briefly for another writer can avoid pinning a revision that writer is about to replace. The .NET session overload accepts `KeyValueIntentWait`; the same option is carried by lower-level point-get and batched-probe requests over REST, gRPC, and inter-node forwarding.
+
+```csharp
+KahunaKeyValue value = await session.GetKeyValue(
+    "inventory/widget-42",
+    new KeyValueIntentWait(LimitMs: 500, HoldsLocks: false));
+```
+
+REST point gets use `intentWaitMs` and `intentWaitHoldsLocks`; omitting them disables the wait.
+
+This applies to the transaction's first latest read of a key, before it has read or staged that key, without a fixed read timestamp. The server parks the request and reruns the read when the foreign intent clears or its lease ends. It caps the wait at `MaxIntentWaitMs` (default 1,000 ms), with at most 64 parked reads per key and 4,096 per key/value actor by default.
+
+At the deadline or a capacity limit, the read proceeds with ordinary read semantics; expiration of the wait is not itself an error or a lock grant. Set `HoldsLocks: true` if the transaction already holds a lock or write intent anywhere. A younger reader that holds locks skips waiting for an older holder, avoiding a cyclic wait. An incorrect `false` can make transactions wait on each other until the deadline. Leadership loss can return `MustRetry`; waiting does not guarantee the next write commits. Reads without the option behave as before.
+
+### Experimental Early Conflict Controls
+
+`KeyValueFlags.AbortWhenDoomed` makes a transactional set return terminal `Aborted` when a live foreign intent blocks a key the transaction already read but has not staged. Without the flag, that case returns `MustRetry`, allowing the caller to wait for the holder, whose rollback could still make the write succeed. Use the flag when restarting the transaction is preferable to waiting.
+
+`KeyValueFlags.YieldToOlderReaders` makes a younger transactional writer return `Aborted` before staging when an older transaction has read the key, staged nothing there, and still has an open coordinator session on the node leading the key. This is experimental and local to that process: it cannot prioritize readers whose sessions live on another node. It applies to sets and flagged items of a batched delete; the single-key delete API has no such flag. The .NET client's batched-delete conversion currently omits the field, so flagged deletes require the core or lower-level wire API. A writer that already staged the key bypasses this older-reader check. Unflagged writes retain their existing behavior. `kahuna.kv.set.older_reader_yields` counts these refusals.
+
+### Experimental Read Floor for Embedded Transactions
+
+An embedded caller can set `KeyValueTransactionOptions.ReadFloor = true` to check that registered latest point reads can share a point in time. When a newly read key cannot be proven to have held its revision since the current floor, Kahuna rechecks the previously read keys outside the transaction. If any revision changed, the new read returns `Aborted`; otherwise the floor advances. For example, a transaction that read one wallet before a transfer cannot then receive the other wallet's post-transfer revision when the first wallet's revision has changed.
+
+The node starting the transaction must also issue its reads. The option is process-local, absent from client wire options, and experimental. It covers registered point reads and batched probes, excluding scans and the transaction's own staged writes. Remote or missing-key reads force a refresh because they cannot supply a local head-install time. It adds validation work and does not replace commit-time validation, predicate locks, or fixed-timestamp reads. Default transactions continue pinning keys independently.
+
 ## Committed intents and newer heads
 
 A canonical commit makes a prepared value visible before background settlement installs it in the
@@ -101,6 +129,8 @@ of the serving node's HLC return `MustRetry`; they are never served without the 
 Retry the same cluster-minted timestamp after the serving clock catches up. Arbitrary future timestamps
 can remain refused. `kahuna.kv.snapshot_clock_fence_refused_total` counts these refusals. TTL filtering uses the current read time; a fixed timestamp does not freeze expiration.
 History suppression (`SetNoRevision`) and reclaimed revisions also limit historical reads.
+
+Persistent reads below the backend's durable pruned-history floor return `SnapshotTooOld` (116). This includes point gets, existence checks, and scan pages; a scan propagates a refused page instead of returning a partial result as success. The floor is backend-wide, so even a key whose individual history remains can be refused. Retrying the same timestamp cannot restore pruned history: choose a newer timestamp or report that the historical view is unavailable. This differs from temporary flush/clock fences and [transfer coverage refusals](/docs/distributed-keyvalue-store/snapshot-holds/#history-across-replica-and-range-moves), which use `MustRetry`.
 
 A [snapshot hold](/docs/distributed-keyvalue-store/snapshot-holds/) protects retained history; it does not turn a caller's
 arbitrary timestamp into a safe cluster cut or recreate already-pruned history.

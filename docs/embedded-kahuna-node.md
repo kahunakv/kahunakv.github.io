@@ -238,9 +238,13 @@ Related server flags: [Workers and Runtime](/docs/server-configuration/#workers-
 |--------|---------|-------------|
 | `SessionOwnedIntentCeilingMs` | `0` | Maximum age for session-owned write intents and no-expiry range locks after their owner disappears. `0` derives the ceiling from the transaction timeout, reaper grace, and participant-effect TTL. Prepared durable intents are exempt. |
 | `StagedBaseFenceRetentionMs` | `600000` | How long the prepared-intent store remembers recently committed heads for validated-base fencing. Keep this above the longest transaction lifetime allowed by the deployment. Use the same value on every node when `OnePhaseApplyTimeValidation` is enabled. |
+| `CommittedHeadLedgerMaxEntries` | `500000` | Soft budget of committed heads per partition. Exceeding it shortens the validation horizon, which can refuse older transactions; `0` disables the budget. Must match across replicas with apply-time validation enabled. See [ledger bounds](/docs/internals/transaction-lifecycle/#committed-head-ledger-budget). |
 | `OnePhaseApplyTimeValidation` | `false` | Allows eligible read-modify-write and read-carrying durable transactions to use the one-phase fast path in multi-process Raft groups by validating their reads and bases at apply time against the replicated committed-head ledger. Enable only after every node in the group supports the ledger and gate. |
 | `DefaultTransactionTimeout` | `5000` | Default transaction timeout in milliseconds. |
 | `MaxTransactionTimeout` | `300000` | Maximum admitted interactive transaction timeout in milliseconds. Caller-provided timeouts are clamped to this bound. |
+| `MaxIntentWaitMs` | `1000` | Cap in milliseconds on opt-in transactional read waits behind foreign intents. Nonpositive disables waiting. |
+| `MaxParkedReadsPerKey` | `64` | Maximum waiting reads per key; additional reads use ordinary read semantics. |
+| `MaxParkedReadsPerActor` | `4096` | Maximum waiting reads across a key/value actor's keys; additional reads use ordinary read semantics. |
 | `MaxConcurrentTransactions` | `0` | Script transactions that may execute concurrently before further ones queue and start in priority order. `0` disables the script admission gate. |
 | `MaxConcurrentSessions` | `0` | Interactive transaction sessions that may be open concurrently before further ones queue and start in priority order. `0` disables the session admission gate. |
 | `TransactionPriorityReservedSlots` | `0` | Slots out of each transaction concurrency ceiling that only `High` and `Critical` transactions may occupy. |

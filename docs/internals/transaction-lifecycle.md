@@ -106,7 +106,7 @@ A bare multi-statement script is treated as one auto-commit transaction. A singl
 
 ## Entry and Routing
 
-Routing answers two questions: which partition owns the key, and which node currently leads that partition? The request then reaches the local worker that owns the key's mutable state. In code, the path is:
+Routing finds the partition that owns the key and the node that currently leads that partition. The request then reaches the local worker that owns the key's mutable state. In code, the path is:
 
 ```text
 REST / gRPC / embedded
@@ -392,7 +392,15 @@ The fast path above needs the same conflict checks as two-phase commit. Apply-ti
 
 `OnePhaseApplyTimeValidation` extends that fast path to read-modify-write and read-carrying durable transactions in multi-process Raft groups. The bundled commit carries its written keys, validated bases, and same-partition point-read dependencies. Each replica judges the bundle at apply time, in log order, against the committed-head ledger. If another committed write moved a base or read dependency before the bundle applies, the bundled commit is rejected rather than committing a lost update.
 
-The option is off by default. Enable it only after every node in the group runs a version that persists the committed-head ledger and applies the extended gate. While it is enabled, `StagedBaseFenceRetentionMs` must match across the group because that horizon controls how long the ledger can prove a base or read has not moved.
+The option is off by default. Enable it only after every node in the group runs a version that persists the committed-head ledger and applies the extended gate. While it is enabled, `StagedBaseFenceRetentionMs` and `CommittedHeadLedgerMaxEntries` must match across the group because they control how long the ledger can prove a base or read has not moved.
+
+### Committed-Head Ledger Budget
+
+The committed-head ledger remembers recently written keys for conflict validation. `CommittedHeadLedgerMaxEntries` defaults to 500,000 heads **per partition** in `KahunaConfiguration` and `EmbeddedKahunaOptions`, without a corresponding server CLI flag. `0` disables the size budget. Above the budget, a slice raises a persisted time floor and drops older heads, targeting three quarters of the configured budget. Validated prepares or commits from transactions that began before the applicable floor are refused, rather than interpreting an evicted head as proof that no commit occurred. Heavy writes to distinct keys can therefore shorten the usable validation window and increase transaction restarts.
+
+This is a soft memory bound: the floor stays at least 15 seconds behind the slice's commit watermark. If writes within that span exceed the budget, the ledger remains over budget and logs a warning. A node hosts one ledger slice per hosted partition, so size for their combined memory and checkpoint copies. Checkpoints and partition transfers carry the floor. `kahuna.durable_tx.committed_head_ledger_size_floor_raises` and `kahuna.durable_tx.committed_head_ledger_over_budget` track floor raises and over-budget cases.
+
+With `OnePhaseApplyTimeValidation` enabled, every replica must use the same budget and retention horizon because these are apply-time decisions. A version without the size budget behaves as `0`; keep upgraded nodes at `0` during that mixed-version rollout, then enable an identical budget after all replicas support it.
 
 ## Recovery
 

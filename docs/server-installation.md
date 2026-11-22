@@ -4,16 +4,40 @@ sidebar_position: 6
 
 # Server Installation
 
-Kahuna Server is one self-hosted process that provides the key/value store, distributed locks, and the sequencer. You can run it in two supported ways, and neither needs a copy of the source repository:
+Kahuna Server is one self-hosted process that provides the key/value store, distributed locks, and the sequencer. You can run it in three supported ways without requiring the source repository:
 
+- Homebrew: `brew install kahunakv/tap/kahuna`, including the server and CLI
 - Docker image: `kahunakv/kahuna:latest`
 - .NET global tool: `Kahuna.Server`, which installs the `kahuna-server` command
 
 Which one to choose:
 
+- **Homebrew** installs native binaries on macOS or Linux, with the .NET runtime included. Choose it for a local server or a machine managed with Homebrew.
 - **Docker** is the fastest way to try Kahuna and the usual choice for container-based deployments. It does not need .NET on the host.
 - **The .NET global tool** runs the server directly on a machine with the .NET SDK, without containers. Choose it if you already use .NET tooling or deploy to virtual machines without Docker.
 - **On Kubernetes**, use the [Kubernetes Operator](/docs/kubernetes-operator/), which also manages cluster membership when you scale.
+
+## Homebrew
+
+Install the server and CLI from the [Kahuna tap](https://github.com/kahunakv/homebrew-tap):
+
+```bash
+brew install kahunakv/tap/kahuna
+kahuna-server
+```
+
+The package supports Apple Silicon and Intel Macs, and ARM64 and x64 Linux. Connect from another terminal with `kahuna-cli`; its default endpoint is `http://127.0.0.1:8083`. A server started by hand stores files under `~/.local/share/kahuna` by default, or under `KAHUNA_HOME` when set.
+
+To run a background standalone node:
+
+```bash
+brew services start kahuna
+brew services stop kahuna
+```
+
+The service sets `KAHUNA_HOME` to `$(brew --prefix)/var/kahuna`, placing backend data in `data/` and WAL files in `wal/`. Its log is `$(brew --prefix)/var/log/kahuna.log`. It uses default standalone settings; configure explicit node identity, peers, listeners, and security when deploying a cluster. Stop a manually started server before starting the service if they would bind the same ports.
+
+Update the installed binaries with `brew update` followed by `brew upgrade kahuna`. Plan service restarts and cluster upgrades as you would for any server binary replacement.
 
 ## Docker
 
@@ -209,6 +233,8 @@ kahuna-cli -c "http://127.0.0.1:8083"
 
 Press `Ctrl+C` in the terminal to stop the server.
 
+A standalone server honors `--raft-wal-single-fsync-commit` (default `true`), `--read-io-threads`, `--write-io-threads` (default `16`), `--raft-max-wal-group-batch-partitions`, and `--raft-wal-group-commit-linger-ms`. Single-fsync commits acknowledge after durable proposal agreement and persist commit markers lazily; process-loss durability still requires persistent WAL storage with synchronous writes. Its snapshot staging uses the [embedded defaults](/docs/snapshot-and-raft-recovery/#snapshot-options).
+
 ### Process Exit Codes
 
 Use the exit status to distinguish a normal stop from a failed deployment:
@@ -283,7 +309,7 @@ kahuna-cli -c "http://127.0.0.1:8281" --set greeting --value hello
 kahuna-cli -c "http://127.0.0.1:8283" --get greeting
 ```
 
-The Raft port is each node's cleartext gRPC port, and `--raft-grpc-scheme http://` makes the nodes dial each other without TLS, so no certificate is needed. That traffic is unencrypted: use this layout only for local testing. In production, configure `--https-certificate` and `--https-ports`, put `--raft-port` on an HTTPS port, and keep the default `https://` scheme. See [Node Transport Security](/docs/node-transport-security/).
+The Raft port is each node's cleartext gRPC port, and `--raft-grpc-scheme http://` makes the nodes dial each other without TLS or certificates. That traffic is unencrypted: use this layout only for local testing. In production, configure `--https-certificate` and `--https-ports`, put `--raft-port` on an HTTPS port, and keep the default `https://` scheme. See [Node Transport Security](/docs/node-transport-security/).
 
 ## Kubernetes
 

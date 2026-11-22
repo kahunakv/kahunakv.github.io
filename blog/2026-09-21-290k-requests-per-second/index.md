@@ -29,7 +29,7 @@ All numbers come from one 8-core Apple Silicon Mac. The Kahuna node and the benc
 
 Latency moved the same way. The rate limiter went from p50 700 µs and p99 4.0 ms to p50 284 µs and p99 0.7 ms at the same concurrency.
 
-Read these as a comparison, not as a capacity claim. Run-to-run noise on this machine is about ±15%. A client on a second machine would give higher numbers for the node alone. A three-node cluster with persistent, replicated writes is a different benchmark, and the [benchmarking page](/docs/benchmarking#recent-local-results) keeps those separate on purpose.
+Read these as a comparison, not as a capacity claim. Run-to-run noise on this machine is about ±15%. A client on a second machine would give higher numbers for the node alone. A three-node cluster with persistent, replicated writes is a different benchmark, and the [benchmarking page](/docs/benchmarking#current-numbers) keeps those separate on purpose.
 
 The Kahuna side is also a memory node with an ephemeral durability level. That is the fair comparison with Valkey. It is the same class of state: short-lived, in memory, rebuildable. It is not the state you put behind Raft.
 

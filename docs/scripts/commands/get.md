@@ -73,7 +73,7 @@ get `config/limits/max-connections` as of 1718392012345
 
 The timestamp is Unix epoch time in milliseconds, which Kahuna reads as the physical time of its [hybrid logical clock (HLC)](/docs/glossary/#hybrid-logical-clock-hlc). Every command that accepts `as of` uses this format.
 
-This differs from `at`, which targets one exact revision number. `as of` answers "what value was visible at time `T`?"
+This differs from `at`, which targets one exact revision number. `as of` returns the value that was visible at time `T`.
 
 ## Checking the Result
 

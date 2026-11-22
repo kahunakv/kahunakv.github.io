@@ -96,7 +96,7 @@ All three building blocks share the same replication, persistence, and clients, 
 | Native .NET and TypeScript clients | Async APIs, cancellation, transactions, and multiple endpoints fit normal .NET and Node.js services. |
 | REST, gRPC, CLI, and scripts | Applications and operators can choose the appropriate interface. |
 | Hash and key-range routing | Support both general coordination keys and ordered, scan-heavy key spaces. |
-| Cache-class speed for temporary state | Local memory benchmarks reached 194k-203k requests per second for an atomic ephemeral rate-limit script, competitive with a same-machine Valkey Lua counter. |
+| Cache-class speed for temporary state | A local memory [benchmark](/docs/benchmarking/#current-numbers) reached 211k requests per second for an atomic ephemeral rate-limit script, level with a same-machine Valkey Lua counter at 208k, and 705k point reads per second. |
 | Jepsen-tested correctness | Public Jepsen workloads exercise key/value registers, locks, interactive transactions, sequences, and membership churn under faults. |
 | MIT license | Use, modify, and redistribute Kahuna without proprietary runtime fees. |
 
