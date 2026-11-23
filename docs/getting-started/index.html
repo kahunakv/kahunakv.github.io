@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.c50b3a67.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.e4f410bd.js" defer="defer"></script>
 <script src="/assets/js/main.7467e1b2.js" defer="defer"></script>
 </head>
 <body>
@@ -23,25 +23,25 @@
 <p>Services that run on many machines keep hitting the same coordination problems: two workers run the same job, a retried request creates a second order number, or instances disagree about a configuration value. Kahuna is an open-source, self-hosted cluster that solves them with three building blocks: <strong>distributed locks, a distributed key/value store, and a distributed sequencer</strong>.</p>
 <div style="text-align:center"><img src="/assets/images/kahuna3-d33ef14e51761ebb3b8520a290038fd7.png" height="250"></div>
 <blockquote>
-<p><em>Kahuna</em> is a Hawaiian word that refers to an expert in any field. Historically, it has been used to refer to doctors, surgeons and dentists, as well as priests, ministers, and sorcerers.</p>
+<p><em>Kahuna</em> is a Hawaiian word that refers to an expert in any field. Historically, it has referred to doctors and priests, among other experts.</p>
 </blockquote>
-<p>To get started:</p>
+<p>Follow these steps to get started.</p>
 <ol>
-<li class=""><strong>Run Kahuna.</strong> Start a standalone server with Docker; see <a class="" href="/docs/server-installation/">Server Installation</a>. For an easy way to run a local cluster, <a class="" href="/docs/server-installation/#start-a-three-node-cluster">add Kahuna to a .NET Aspire AppHost</a>: one declaration creates the nodes and wires peer discovery, per-node storage, application connections, and readiness checks.</li>
-<li class=""><strong>Do a tutorial.</strong> The <a class="" href="/docs/intro/">Key/Value Store</a>, <a class="" href="/docs/tutorials/distributed-locking/">Distributed Locking</a>, and <a class="" href="/docs/tutorials/distributed-sequencer/">Distributed Sequencer</a> tutorials use the <a class="" href="/docs/kahuna-cli/">Kahuna CLI</a> against your local server.</li>
+<li class=""><strong>Run Kahuna.</strong> Start a standalone server with Docker; see <a class="" href="/docs/server-installation/">Server Installation</a>. For an easy way to run a local cluster, <a class="" href="/docs/server-installation/#start-a-three-node-cluster">add Kahuna to a .NET Aspire AppHost</a>: one declaration creates the nodes and connects them, with storage and readiness checks.</li>
+<li class=""><strong>Do a tutorial.</strong> Each tutorial uses the <a class="" href="/docs/kahuna-cli/">Kahuna CLI</a> against your local server: <a class="" href="/docs/intro/">Key/Value Store</a>, <a class="" href="/docs/tutorials/distributed-locking/">Distributed Locking</a>, <a class="" href="/docs/tutorials/distributed-sequencer/">Distributed Sequencer</a>.</li>
 <li class=""><strong>Pick a building block</strong> for your problem from the sections below. <a class="" href="/docs/why-kahuna/">Why Kahuna?</a> explains when Kahuna is a good fit and when it is not.</li>
 </ol>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="distributed-locking">Distributed Locking<a href="#distributed-locking" class="hash-link" aria-label="Direct link to Distributed Locking" title="Direct link to Distributed Locking" translate="no">​</a></h2>
-<p>Use a lock when only one process at a time may do something, such as run a scheduled job or apply a database migration. It works like a <code>lock</code> statement shared by all your servers. Each lock has a <a class="" href="/docs/glossary/#lease">lease</a>, so a crashed holder cannot block it forever, and a <a class="" href="/docs/glossary/#fencing-token">fencing token</a> that lets a protected resource reject a holder whose lease already expired.</p>
+<p>Use a lock when only one process at a time may do something, such as run a scheduled job or apply a database migration. It works like a <code>lock</code> statement shared by all your servers. Each lock has a <a class="" href="/docs/glossary/#lease">lease</a>. This means that a crashed holder can&#x27;t block it forever. Each lock also has a <a class="" href="/docs/glossary/#fencing-token">fencing token</a> that lets a protected resource reject a holder whose lease already expired.</p>
 <p><a class="" href="/docs/distributed-locks/">See More</a></p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="distributed-keyvalue-store">Distributed Key/Value Store<a href="#distributed-keyvalue-store" class="hash-link" aria-label="Direct link to Distributed Key/Value Store" title="Direct link to Distributed Key/Value Store" translate="no">​</a></h2>
-<p>Store configuration, feature flags, service metadata, caches, and other small shared state that every instance must read the same way. Persistent writes are replicated before they are acknowledged, and <a class="" href="/docs/glossary/#revision">revisions</a> and compare-and-set let you update a key without overwriting another client&#x27;s change.</p>
+<p>Store small shared state that all instances must read the same way, such as configuration and feature flags. Persistent writes are replicated before they are acknowledged. <a class="" href="/docs/glossary/#revision">Revisions</a> and compare-and-set let you update a key, and another client&#x27;s change isn&#x27;t overwritten.</p>
 <p><a class="" href="/docs/distributed-keyvalue-store/">See More</a></p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="distributed-sequencer">Distributed Sequencer<a href="#distributed-sequencer" class="hash-link" aria-label="Direct link to Distributed Sequencer" title="Direct link to Distributed Sequencer" translate="no">​</a></h2>
-<p>Allocate increasing values from named sequences, like a database identity column that several services can share. An <a class="" href="/docs/glossary/#idempotency-key">idempotency key</a> makes retries safe: a retried request gets the same value instead of a new one. Each sequence is ordered on its own; values from different sequences are not ordered relative to each other. Typical uses are order IDs, invoice numbers, message queues, and event-driven systems that need ordered identifiers.</p>
+<p>Allocate increasing values from named sequences, like a database identity column that several services can share. An <a class="" href="/docs/glossary/#idempotency-key">idempotency key</a> makes retries safe. A retried request gets the same value, and not a new one. Each sequence is ordered separately. Values from different sequences aren&#x27;t ordered relative to each other. Typical uses are order IDs and invoice numbers, or ordered identifiers in event-driven systems.</p>
 <p><a class="" href="/docs/distributed-sequencer/">See More</a></p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="common-use-cases">Common Use Cases<a href="#common-use-cases" class="hash-link" aria-label="Direct link to Common Use Cases" title="Direct link to Common Use Cases" translate="no">​</a></h2>
-<p>The recipes show how to combine these building blocks into common application patterns:</p>
+<p>The recipes show how to combine these building blocks into common application patterns.</p>
 <ul>
 <li class=""><a class="" href="/docs/recipes/service-discoverability/">Service discovery</a> for registering and reading live service instances</li>
 <li class=""><a class="" href="/docs/recipes/leader-election/">Leader election</a> for selecting one active worker from many contenders</li>

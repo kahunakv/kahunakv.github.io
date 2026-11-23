@@ -1,0 +1,1 @@
+"use strict";(globalThis.webpackChunkkahunakv_docs||=[]).push([[3192],{13192(e,c,a){a.d(c,{createArchitectureServices:()=>r.S});var r=a(84549);a(80184)}}]);
