@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.ee8af72e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3616df77.js" defer="defer"></script>
 <script src="/assets/js/main.36d8cdf5.js" defer="defer"></script>
 </head>
 <body>
@@ -23,7 +23,7 @@
 <p>An idempotency key lets you retry a sequence allocation safely when you don&#x27;t know whether the first attempt succeeded. It works like an idempotency key on a payment API, which prevents a retry from charging twice. <code>next</code> and <code>reserve</code> both accept an optional idempotency key.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="lost-responses-and-retries">Lost Responses and Retries<a href="#lost-responses-and-retries" class="hash-link" aria-label="Direct link to Lost Responses and Retries" title="Direct link to Lost Responses and Retries" translate="no">​</a></h2>
 <p>A client can time out after Kahuna commits an allocation but before the response reaches the caller. If you don&#x27;t use an idempotency key, the retry allocates a new value. One business operation then gets two IDs, for example two order numbers for one order. The first value isn&#x27;t used, and this also leaves a gap.</p>
-<p>With an idempotency key, retrying the same allocation request returns the original committed allocation.</p>
+<p>With an idempotency key, retrying the same allocation request returns the original committed allocation while the key is retained. If leadership changes during a sequence operation, the request can return <code>MustRetry</code>. Retry against the cluster and reuse the same idempotency key for <code>next</code> or <code>reserve</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="example-flow">Example Flow<a href="#example-flow" class="hash-link" aria-label="Direct link to Example Flow" title="Direct link to Example Flow" translate="no">​</a></h2>
 <p>The client sends <code>next-sequence orders</code> with the idempotency key <code>request-123</code>. It loses the response and retries with the same key.</p>
 <!-- -->

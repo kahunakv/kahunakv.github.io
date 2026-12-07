@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.ee8af72e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3616df77.js" defer="defer"></script>
 <script src="/assets/js/main.36d8cdf5.js" defer="defer"></script>
 </head>
 <body>
@@ -47,7 +47,7 @@
 </ul>
 <p>These settings control collection pressure.</p>
 <table><thead><tr><th>Setting</th><th>Meaning</th><th>Default</th></tr></thead><tbody><tr><td><code>MaxEntriesPerActor</code></td><td>Maximum cached key/value entries per actor before LRU pressure applies.</td><td><code>50000</code></td></tr><tr><td><code>MaxBytesPerActor</code></td><td>Approximate maximum bytes per actor before LRU pressure applies.</td><td><code>268435456</code></td></tr><tr><td><code>CollectBatchMax</code></td><td>Maximum entries removed in one collection pass.</td><td><code>1000</code></td></tr></tbody></table>
-<p>The byte estimate is approximate on purpose. It includes key text and value bytes, with fixed entry overhead. It also includes revision metadata and values, and MVCC metadata.</p>
+<p>The estimate includes key text and value bytes, plus entry and index overhead. Revision history, MVCC metadata and the published head used for point reads also count. The entry and published head share value bytes, which are counted once. Expect higher <code>kahuna.store.bytes</code> readings and earlier eviction where the byte budget is the limiting factor after upgrading from a build with the older accounting.</p>
 <p>Memory limits apply to each key/value actor in each durability ring (the separate set of actors for persistent keys and for ephemeral keys). They don&#x27;t apply to each Raft <a class="" href="/docs/glossary/#partition">partition</a>. <code>KeyValueWorkers</code> determines actor count; one actor can own keys from multiple partitions and a partition can span actors. These approximate budgets are collection thresholds. They aren&#x27;t hard heap caps. Tune actor count and cache budgets against observed residency; adding partitions alone does not add an actor budget.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="phase-1-garbage-reclamation">Phase 1: Garbage Reclamation<a href="#phase-1-garbage-reclamation" class="hash-link" aria-label="Direct link to Phase 1: Garbage Reclamation" title="Direct link to Phase 1: Garbage Reclamation" translate="no">​</a></h2>
 <p>Each collection pass first removes entries that are safe to reclaim, and the actor budget isn&#x27;t considered.</p>

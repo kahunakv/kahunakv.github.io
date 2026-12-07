@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.ee8af72e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3616df77.js" defer="defer"></script>
 <script src="/assets/js/main.36d8cdf5.js" defer="defer"></script>
 </head>
 <body>
@@ -24,6 +24,7 @@
 <p>This is an optimization of the existing leader-confirmed read path. It doesn&#x27;t authorize follower reads or bypass transaction registration. It also doesn&#x27;t provide a new consistency mode.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="read-flow">Read Flow<a href="#read-flow" class="hash-link" aria-label="Direct link to Read Flow" title="Direct link to Read Flow" translate="no">​</a></h2>
 <p>A routed get resolves the current <a class="" href="/docs/glossary/#partition">partition</a> and confirms local leadership before reading. A transaction-scoped get also registers its operation on the coordinator and completes that registration with the observed value or absence. A forwarded batch read resolves each key again on arrival; a hosting follower cannot serve its local copy on the sender&#x27;s assurance. Exhausting the forwarding budget returns <code>MustRetry</code>. A stale local answer isn&#x27;t returned.</p>
+<p>On an established leader, a named-key read waits for undelivered writes when they may affect one of the requested keys. If a pending submission cannot identify its keys, confirmation waits for the partition to catch up. Ephemeral keys have no pending Raft writes.</p>
 <p>After confirmation, the read tries an immutable <code>PublishedHead</code> belonging to the key&#x27;s actor. The record contains the value and its metadata: revision, expiry, modification timestamp, state. It also shows whether <a class="" href="/docs/glossary/#mvcc">MVCC</a> state exists. Entry setters retract the record before mutations; the actor publishes a new record at the end of its turn before replying. A concurrent retraction after a read has accepted a live record represents a concurrent write; it does not turn that accepted observation into a later read of the replacement.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="eligibility-and-fallback">Eligibility and Fallback<a href="#eligibility-and-fallback" class="hash-link" aria-label="Direct link to Eligibility and Fallback" title="Direct link to Eligibility and Fallback" translate="no">​</a></h2>
 <p>The published path applies only to latest point gets. These reads don&#x27;t request a revision or a fixed read timestamp, and they aren&#x27;t in an enclosing actor turn. The read goes to the actor when one of these guards fails.</p>

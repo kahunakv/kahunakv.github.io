@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.ee8af72e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3616df77.js" defer="defer"></script>
 <script src="/assets/js/main.36d8cdf5.js" defer="defer"></script>
 </head>
 <body>
@@ -40,7 +40,7 @@
 <li class="">Resolve and validate the chain through the configured backup target. Apply the safety checks, for example backup-root permissions and cluster identity. If a MAC (message authentication code) key is configured, authenticate the manifests. The checks also cover partition coverage and storage compatibility, and the retention window.</li>
 <li class="">Before opening the backend, copy the full&#x27;s <code>checkpoint/</code> objects to staging in the storage path. Verify file sizes and digests against the manifest, then publish them under <code>kahuna-pitr-seed.json</code>.</li>
 <li class="">Open the backend and replay incremental records, using the full backup&#x27;s <a class="" href="/docs/backups-and-point-in-time-recovery/#prepared-intent-frontier-and-reader-compatibility">prepared-intent frontier</a> where necessary.</li>
-<li class="">Install each restored partition&#x27;s checkpoint as a certified WAL snapshot boundary, and retain its range HLC. Raise the application-durability floor to that index, but don&#x27;t lower an existing floor.</li>
+<li class="">Install each restored partition&#x27;s checkpoint as a certified WAL snapshot boundary, and retain its range HLC. Clear the image&#x27;s application-durability floors and set each seeded partition&#x27;s floor to its checkpoint index.</li>
 <li class="">Mark the seed complete, then join. Normal Raft replication supplies the subsequent state; the backup is not assumed current indefinitely.</li>
 </ol>
 <p>RocksDB&#x27;s base image goes under <code>&lt;storage-path&gt;/&lt;storage-revision&gt;/</code>; SQLite uses the storage root. Registered backup storage providers can supply the objects through the same abstraction as restore. The stock server does not register a GCS provider merely because <code>--pitr-backup-target</code> names one; deploy a host/provider that supports it or make a local catalog and artifacts available.</p>

@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.ee8af72e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3616df77.js" defer="defer"></script>
 <script src="/assets/js/main.36d8cdf5.js" defer="defer"></script>
 </head>
 <body>
@@ -45,7 +45,7 @@
 <li class="">Durable settlement records</li>
 </ul>
 <p>This optimization applies across requests. A <code>SetManyKeyValues(...)</code> call and independent single-key writes can land in the same partition queue if they target the same partition at the same time.</p>
-<p>The aggregator does not coalesce ephemeral writes or open transaction staging. Ephemeral writes do not use Raft, and open transactions stage <a class="" href="/docs/glossary/#write-intent">write intents</a> through the transaction coordinator. Durable transaction records enter the aggregator when finalization writes durable entries: canonical records, prepared-intent deltas, materialization records, settlement deltas. By default, committed durable values materialize by reference to the prepared intent that each replica already has.</p>
+<p>The aggregator does not coalesce ephemeral writes or open transaction staging. Ephemeral writes do not use Raft, and open transactions stage <a class="" href="/docs/glossary/#write-intent">write intents</a> through the transaction coordinator. Durable transaction records enter the aggregator when finalization writes durable entries: canonical records, prepared-intent deltas, materialization records, settlement deltas. By default, each replica installs values from its prepared intents when it applies the settlement entry.</p>
 <p>See <a class="" href="/docs/architecture/partition-write-coalescing/">Partition Write Coalescing</a> for tuning options and metrics.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="materialized-state">Materialized State<a href="#materialized-state" class="hash-link" aria-label="Direct link to Materialized State" title="Direct link to Materialized State" translate="no">​</a></h2>
 <p>Kahuna&#x27;s persistence backend is represented by <code>IPersistenceBackend</code>. It stores these kinds of state.</p>

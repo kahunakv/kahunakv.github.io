@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.ee8af72e.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.3616df77.js" defer="defer"></script>
 <script src="/assets/js/main.36d8cdf5.js" defer="defer"></script>
 </head>
 <body>
@@ -39,7 +39,8 @@
 <!-- -->
 <p>The scheduler is shared across compatible persistent log types for the same partition. A batch may contain direct key/value records plus durable transaction-record or prepared-intent entries from concurrent durable transactions. Each queued item has a separate completion path. This means that a mixed batch can resolve each caller or transaction finalizer independently.</p>
 <p>Durable transaction records have one live writer: the ordered apply stream driven by Raft. A finalizer that submitted a durable record waits for that ordered apply result. It doesn&#x27;t apply the record from the proposal completion callback. This way, the transaction stores of the proposing leader are in the same log order as followers, including during leadership changes and bundled commits.</p>
-<p>Some transaction work is outside this scheduler on purpose. Ephemeral transaction staging, and the ephemeral subset of a mixed transaction, use the legacy in-memory prepare/commit/rollback path. The persistent durable subset enters the scheduler only if finalization writes durable entries: canonical records, prepared intents, materialization records, settlement deltas. Current servers materialize committed durable values by reference to prepared intents by default. Embedded/code-level <code>DurableMaterializeOnResolve</code> can instead install values during settlement apply, omitting separate per-key materialization entries. See <a class="" href="/docs/internals/durable-settlement/">Durable Settlement</a>.</p>
+<p>The scheduler also tracks keys whose writes have been proposed but are awaiting apply. A named-key read, staged write, point-lock operation, or commit probe can proceed after leadership confirmation if pending entries cannot affect its keys. Work that cannot be narrowed to named keys still uses the partition-level barrier.</p>
+<p>Some transaction work is outside this scheduler on purpose. Ephemeral transaction staging, and the ephemeral subset of a mixed transaction, use the legacy in-memory prepare/commit/rollback path. The persistent durable subset enters the scheduler only if finalization writes durable entries: canonical records, prepared intents, materialization records, settlement deltas. By default, settlement apply installs committed values from prepared intents in the same log entry that resolves them. See <a class="" href="/docs/internals/durable-settlement/">Durable Settlement</a>.</p>
 <p>Kahuna preserves normal consistency.</p>
 <ul>
 <li class="">writes for a partition remain ordered</li>
