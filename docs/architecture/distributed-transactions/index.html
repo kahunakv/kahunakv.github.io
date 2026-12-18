@@ -12,7 +12,7 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.3609de7b.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.43a48df3.js" defer="defer"></script>
 <script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
 </head>
 <body>
@@ -170,7 +170,12 @@
 <p>Each node executes prepared-intent recovery for the partitions that it leads. Recovery follows the canonical record: it materializes intents of committed transactions, discards intents of aborted ones, and leaves an undecided record alone until its decision deadline passes, after which it drives an idempotent presumed abort. It doesn&#x27;t guess a final outcome while the record is undecided and its deadline hasn&#x27;t passed. See <a class="" href="/docs/internals/transaction-lifecycle/#recovery">Recovery</a> for the full rules.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="abandoned-sessions-and-reaping">Abandoned Sessions and Reaping<a href="#abandoned-sessions-and-reaping" class="hash-link" aria-label="Direct link to Abandoned Sessions and Reaping" title="Direct link to Abandoned Sessions and Reaping" translate="no">​</a></h2>
 <p>If a caller starts a transaction and doesn&#x27;t commit or roll back, the transaction reaper eventually closes and cleans it up.</p>
-<p>The reaper uses HLC time. It waits for the transaction timeout plus a grace period, then claims the same finalization slot used by explicit commit and rollback.</p>
+<p>The timeout sweep uses HLC time and allows a grace period after the transaction timeout. Cleanup claims the same finalization slot as explicit commit and rollback.</p>
+<p>Two other checks run on a timer with an interval of at most five seconds.</p>
+<ul>
+<li class="">An <a class="" href="/docs/embedded-kahuna-node/#interactive-transaction-client-leases">embedded client lease</a> allows cleanup after the caller goes quiet. A pending operation gets up to 15 seconds of additional time for its effect to arrive. An active commit or rollback retains the finalization slot.</li>
+<li class="">When commit or rollback returns <code>MustRetry</code> with a durable finalization unresolved, the session becomes eligible for early cleanup after <code>--abandoned-finalize-grace-ms</code> (15 seconds by default). A new commit or rollback attempt clears the pending cleanup timer. The reaper checks and fences the decision at the record anchor before cleaning up. If you retry after cleanup, use the same handle to resolve the outcome.</li>
+</ul>
 <p>Reaper behavior follows the same safety rules.</p>
 <ul>
 <li class="">A session that doesn&#x27;t have an unresolved operation is rolled back from its confirmed working set.</li>
