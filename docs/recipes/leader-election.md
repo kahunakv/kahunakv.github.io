@@ -3,13 +3,13 @@ import TabItem from '@theme/TabItem';
 
 # Leader Election
 
-Some roles must belong to one process at a time: two copies of a scheduler send duplicate emails, and two importers load the same file twice. Leader election picks one process to own the role and lets another take over when the owner dies. Common examples include schedulers, background workers, compactors, importers, and cluster-wide maintenance jobs.
+Some roles must belong to one process at a time. Two copies of a scheduler send duplicate emails, and two importers load the same file twice. Leader election picks one process to own the role and lets another process take over when the owner dies. Common examples are schedulers and cluster-wide maintenance jobs.
 
-With Kahuna, the role is a distributed lock, and the process that holds it is the leader. The lock [lease](/docs/glossary/#lease) prevents permanent ownership if the leader crashes. The [fencing token](/docs/glossary/#fencing-token) protects downstream systems from stale leaders.
+With Kahuna, the role is a distributed lock, and the lock owner is the leader. The lock [lease](/docs/glossary/#lease) prevents permanent ownership if the leader crashes. The [fencing token](/docs/glossary/#fencing-token) protects downstream systems from stale leaders.
 
 ## Acquire Leadership
 
-Every candidate runs the same loop. The process that acquires the lock leads; the others keep trying, so a standby takes over as soon as the leader releases the lock or its lease expires.
+All candidates use the same loop. The process that acquires the lock leads, and the other processes continue to try. This means that a standby takes over as soon as the leader releases the lock or its lease expires.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -80,11 +80,11 @@ async function campaign(client: KahunaClient, signal: AbortSignal): Promise<void
 </TabItem>
 </Tabs>
 
-When the leader stops cleanly, the `finally` block releases the lock and a standby can take over on its next attempt. The release is explicit, rather than `await using`, because releasing a lock that another process already owns can raise an error, and that error would end the loop. When the leader crashes, nothing releases the lock, so a standby takes over after the lease expires, up to 15 seconds later.
+When the leader stops cleanly, the `finally` block releases the lock, and a standby can take over on its next attempt. The loop releases the lock explicitly and doesn't use `await using`. A release of a lock that another process already owns can raise an error, and with `await using` that error would end the loop. If the leader crashes, the lock isn't released. A standby will take over after the lease expires, up to 15 seconds later.
 
 ## Renew While Healthy
 
-The leader extends the lease periodically and stops leading as soon as it cannot. A failed extension raises an exception (`KahunaException` in .NET, `KahunaError` in TypeScript), for example when the lease already expired and another process owns the lock:
+The leader extends the lease periodically and stops leading as soon as it cannot. A failed extension raises an exception (`KahunaException` in .NET, `KahunaError` in TypeScript), for example when the lease already expired and another process owns the lock.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -147,11 +147,11 @@ async function leadWhileHealthy(leadership: KahunaLock, signal: AbortSignal): Pr
 </TabItem>
 </Tabs>
 
-The lease protects the role only while one pass of the loop, the leader work plus the delay, finishes before the lease runs out (15 seconds here). If a pass takes longer, for example because of a long GC pause or a slow call, the lease expires, a standby becomes leader, and the old leader keeps working until its next extension fails. Keep each unit of leader work well inside the lease, and make every side effect carry the fencing token so the resource rejects work from a leader that has already been replaced.
+The lease protects the role if each pass of the loop finishes before the lease expires (15 seconds here). A pass is the leader work plus the delay. A long GC pause or a slow call can make a pass take longer. In this case, the lease expires and a standby becomes leader. The old leader will continue to work until its next extension fails. Keep each unit of leader work well within the lease. Also, make side effects carry the fencing token. The resource can then discard work from a leader that was replaced.
 
 ## Use Fencing Tokens
 
-Every external write made by the leader should carry the fencing token. The downstream system should reject writes with an older token than the latest committed token for that resource.
+External writes from the leader should carry the fencing token. The downstream system should reject writes with an older token than the latest committed token for that resource.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -178,7 +178,7 @@ await db.saveCheckpoint({
 </TabItem>
 </Tabs>
 
-If a leader pauses, loses the lease, and later resumes believing it still owns the role, the new leader's higher token lets the resource reject the old leader's late write (see [Fencing Tokens](/docs/distributed-locks/fencing-tokens/)):
+A paused leader can lose its lease and resume later as if it owns the role. In this case, the new leader's higher token lets the resource reject the late write from the old leader. For more information, see [Fencing Tokens](/docs/distributed-locks/fencing-tokens/).
 
 ```mermaid
 sequenceDiagram
@@ -202,6 +202,6 @@ sequenceDiagram
 ## Operational Notes
 
 - Keep the lease long enough to tolerate normal GC pauses and network jitter.
-- Renew at a fraction of the lease duration, for example every 5 seconds for a 15 second lease.
+- Renew at a fraction of the lease duration, for example at 5-second intervals for a 15-second lease.
 - Use persistent lock durability for leadership that must survive process or node failures.
 - Always use the fencing token when the leader writes to external systems.

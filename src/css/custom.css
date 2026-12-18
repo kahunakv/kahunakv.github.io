@@ -9,31 +9,64 @@
  * work well for content-centric websites.
  */
 
-/* You can override the default Infima variables here. */
 :root {
   --ifm-font-family-base: 'Inter Variable', system-ui, sans-serif;
   --ifm-font-family-monospace: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --ifm-color-primary: #1ca64b;
-  --ifm-color-primary-dark: #198f41;
-  --ifm-color-primary-darker: #17873d;
-  --ifm-color-primary-darkest: #136f32;
-  --ifm-color-primary-light: #22bf56;
-  --ifm-color-primary-lighter: #28c95d;
-  --ifm-color-primary-lightest: #54db81;
+  --kahuna-evergreen: #007a55;
+  --kahuna-evergreen-hover: #006448;
+  --kahuna-mint: #5ee0b0;
+  --ifm-color-primary: var(--kahuna-evergreen);
+  --ifm-color-primary-dark: var(--kahuna-evergreen-hover);
+  --ifm-color-primary-darker: #005a41;
+  --ifm-color-primary-darkest: #004531;
+  --ifm-color-primary-light: #008d63;
+  --ifm-color-primary-lighter: #00996c;
+  --ifm-color-primary-lightest: #00bc7d;
+  --ifm-color-primary-contrast-background: #e5f7ef;
+  --ifm-color-primary-contrast-foreground: #075940;
+  --ifm-color-content: #293438;
+  --ifm-color-content-secondary: #566368;
+  --ifm-heading-color: #121e22;
+  --ifm-color-emphasis-300: #dfe7e5;
+  --ifm-menu-color: var(--ifm-color-content-secondary);
+  --ifm-menu-color-background-active: var(--ifm-color-primary-contrast-background);
+  --ifm-navbar-link-color: var(--ifm-heading-color);
+  --ifm-navbar-shadow: 0 1px 0 var(--ifm-color-emphasis-300);
   --ifm-code-font-size: 95%;
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.1);
 }
 
-/* For readability concerns, you should choose a lighter palette in dark mode. */
-[data-theme='dark'] {
-  --ifm-color-primary: #8fd892;
-  --ifm-color-primary-dark: #77ce7b;
-  --ifm-color-primary-darker: #69c66d;
-  --ifm-color-primary-darkest: #4fb054;
-  --ifm-color-primary-light: #a7e0a9;
-  --ifm-color-primary-lighter: #b4e5b6;
-  --ifm-color-primary-lightest: #d1f0d2;
+html[data-theme='dark'] {
+  --ifm-color-primary: var(--kahuna-mint);
+  --ifm-color-primary-dark: #3ad39e;
+  --ifm-color-primary-darker: #26c991;
+  --ifm-color-primary-darkest: #13ad7d;
+  --ifm-color-primary-light: #7ce9bf;
+  --ifm-color-primary-lighter: #96f0cd;
+  --ifm-color-primary-lightest: #bff7df;
+  --ifm-color-primary-contrast-background: #14382f;
+  --ifm-color-primary-contrast-foreground: #bff7df;
+  --ifm-background-color: #111719;
+  --ifm-background-surface-color: #182023;
+  --ifm-color-content: #d7e1e1;
+  --ifm-color-content-secondary: #a9b9bb;
+  --ifm-heading-color: #f2f7f6;
+  --ifm-color-emphasis-300: #303d40;
+  --ifm-toc-border-color: var(--ifm-color-emphasis-300);
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+}
+
+.navbar .DocSearch-Button {
+  --docsearch-search-button-background: var(--ifm-background-surface-color);
+  --docsearch-search-button-text-color: var(--ifm-color-content-secondary);
+  --docsearch-subtle-color: var(--ifm-color-emphasis-300);
+  --docsearch-key-background: var(--ifm-hover-overlay);
+  --docsearch-key-color: var(--ifm-color-content-secondary);
+}
+
+.navbar .DocSearch-Button:hover {
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-primary);
 }
 
 /* Homepage-aligned footer: forest foundation with restrained alpine-green signals. */
@@ -65,6 +98,12 @@
 
 div.markdown a {
   text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+div.markdown a:hover {
+  text-decoration-color: currentColor;
 }
 
 div.markdown img {

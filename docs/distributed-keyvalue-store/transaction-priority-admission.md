@@ -2,15 +2,15 @@
 
 When a node receives more transactions than it can run well, all of them slow down together. A nightly backfill or analytics sweep that opens thousands of transactions can then delay the checkout or login transactions that users are waiting on.
 
-Transaction priority admission lets an operator cap how many transactions a node runs at once, and lets Kahuna decide which waiting transaction starts next. It works like a connection pool limit with a priority queue in front of it: each transaction carries a priority, and when the node is at its limit, high-priority work starts before background work.
+Transaction priority admission lets an operator cap how many transactions a node executes at once, and lets Kahuna decide which waiting transaction starts next. It works like a connection pool limit with a priority queue in front of it: each transaction carries a priority, and when the node is at its limit, high-priority work starts before background work.
 
-Use it when the same cluster serves both latency-critical requests and bulk jobs, and bulk work slows down user-facing traffic. If your nodes are not overloaded, you do not need it: it is disabled by default and changes nothing until you set a limit. To also make bulk jobs give way to foreground writers on write conflicts, see [Yielding Transactions](/docs/distributed-keyvalue-store/yielding-transactions/).
+Use it when the same cluster serves both latency-critical requests and bulk jobs, and bulk work slows down user-facing traffic. If your nodes aren't overloaded, you don't need it. It is disabled by default, and it doesn't change anything until you set a limit. To also make bulk jobs give way to foreground writers on write conflicts, see [Yielding Transactions](/docs/distributed-keyvalue-store/yielding-transactions/).
 
-`MaxConcurrentTransactions` and `MaxConcurrentSessions` both default to `0`, which means every transaction starts immediately. In that pass-through mode, Kahuna still records priority for metrics, but priority does not queue, reorder, or throttle anything.
+`MaxConcurrentTransactions` and `MaxConcurrentSessions` both default to `0`, which means that all transactions start immediately. In that pass-through mode, Kahuna records priority for metrics only. Priority doesn't queue or reorder transactions, and it doesn't throttle them.
 
 When an operator enables a concurrency ceiling, transactions that cannot start immediately wait in a per-node priority queue. Kahuna starts the highest-priority eligible waiter first.
 
-With a ceiling set, each transaction passes through this gate before it starts. [Reserved slots](#reserved-slots) decide whether a slot is free for a given priority:
+With a ceiling set, each transaction passes through this gate before it starts. [Reserved slots](#reserved-slots) decide whether a slot is free for a given priority.
 
 ```mermaid
 flowchart TD
@@ -23,36 +23,36 @@ flowchart TD
     W -->|admission wait expires| R
 ```
 
-Priority affects only admission:
+Priority affects only admission.
 
 - It governs when a transaction starts.
 - It does not preempt a transaction that is already running.
-- It does not change [MVCC](/docs/glossary/#mvcc), locks, [two-phase commit](/docs/glossary/#two-phase-commit-2pc), durable decisions, or commit semantics.
-- It is per node, so each node orders only the transactions it receives.
+- It doesn't change the transaction protocol, for example [MVCC](/docs/glossary/#mvcc) or [two-phase commit](/docs/glossary/#two-phase-commit-2pc).
+- It applies to each node separately. Each node orders only the transactions that it receives.
 
 ## Priority Levels
 
 | Priority | Value | Use for |
 |---|---:|---|
 | `Background` | `0` | Bulk or deferrable work such as analytics sweeps. |
-| `Low` | `1` | Work below ordinary traffic but still latency-relevant. |
+| `Low` | `1` | Work below ordinary traffic that is latency-relevant. |
 | `Normal` | `2` | Default for callers that do not specify a priority. |
 | `High` | `3` | Latency-critical application transactions. |
 | `Critical` | `4` | Work that must not be deferred behind anything else. |
 
 Do not mark ordinary traffic as `Critical`. If everything is critical, priority stops carrying useful information and the reserve cannot protect genuinely urgent work.
 
-Unknown priority values are normalized to `Normal`, not clamped upward. That prevents untrusted or newer clients from accidentally claiming critical priority.
+Unknown priority values are normalized to `Normal`. They aren't clamped upward. That prevents untrusted or newer clients from accidentally claiming critical priority.
 
 ## What Is Gated
 
-The admission gate applies to transactions:
+The admission gate applies to transactions.
 
 - explicit `BEGIN ... COMMIT ... END` scripts
 - multi-statement scripts that run as auto-commit transactions
 - interactive transaction sessions
 
-Single standalone script commands are not gated. A script that contains only one `SET`, `GET`, `DELETE`, `EXTEND`, bucket read, prefix scan, or ephemeral equivalent runs directly against the store. Priority can be supplied for those calls, but it is ignored because no transaction is opened.
+Single standalone script commands are not gated. A script that contains only one command, such as `SET` or `GET`, executes directly against the store. Priority can be supplied for those calls, but it is ignored because no transaction is opened.
 
 ## Setting Priority
 
@@ -95,7 +95,7 @@ const result = await client.executeScript(script, {
 });
 ```
 
-Compiled scripts expose the same control:
+Compiled scripts expose the same control.
 
 ```csharp
 KahunaTransactionScript compiled = client.LoadTransactionScript(script);
@@ -115,7 +115,7 @@ const result = await compiled.run({
 
 ### Inline Script Option
 
-A script can set its own priority. Inline priority overrides the priority carried by the transport.
+A script can set its priority. Inline priority overrides the priority carried by the transport.
 
 ```kahuna
 begin (priority="high", locking="optimistic")
@@ -125,7 +125,7 @@ begin (priority="high", locking="optimistic")
 end
 ```
 
-Accepted inline priority values are `background`, `low`, `normal`, `high`, and `critical`.
+Inline priority uses the level names in lowercase: `background`, `low`, `normal`, `high`, `critical`.
 
 Scripts can also set `admissionWait`, in milliseconds. This is how long the caller is willing to wait for a slot before the transaction starts. It is separate from `timeout`, which bounds how long the transaction may run after it has been admitted.
 
@@ -139,7 +139,7 @@ end
 
 ## Capacity Model
 
-Kahuna has two independent admission gates:
+Kahuna has two independent admission gates.
 
 | Gate | Ceiling | Slot held for |
 |---|---|---|
@@ -148,50 +148,50 @@ Kahuna has two independent admission gates:
 
 They are separate because scripts and sessions hold capacity for very different lengths of time. A script is bounded by its execution. An interactive session is client-paced and can sit idle while it remains open.
 
-Size `MaxConcurrentSessions` more generously than `MaxConcurrentTransactions`. It limits open sessions, not just actively running operations.
+Size `MaxConcurrentSessions` more generously than `MaxConcurrentTransactions`. It limits all open sessions, including idle sessions.
 
 ## Reserved Slots
 
 `TransactionPriorityReservedSlots` protects capacity for `High` and `Critical` transactions.
 
-For each gate:
+Each gate follows these rules.
 
 ```text
 total in flight    <= MaxConcurrent...
 ordinary in flight <= MaxConcurrent... - TransactionPriorityReservedSlots
 ```
 
-`Background`, `Low`, and `Normal` are ordinary priorities. They cannot occupy reserved slots. `High` and `Critical` can use both ordinary capacity and the reserve.
+The ordinary priorities are `Background`, `Low`, `Normal`. They cannot occupy reserved slots. `High` and `Critical` can use both ordinary capacity and the reserve.
 
-This prevents bulk traffic from filling every slot on a saturated node.
+This prevents bulk traffic from filling all slots on a saturated node.
 
 ## Aging
 
 Strict priority can starve low-priority work. Kahuna avoids that with aging.
 
-For every `TransactionPriorityAgingThreshold` milliseconds spent waiting, a queued transaction gains one effective priority level for dispatch ordering. Aging is capped at `High`; `Critical` is never aged because it is already at the top.
+After each wait of `TransactionPriorityAgingThreshold` milliseconds, a queued transaction gains one effective priority level for dispatch ordering. Aging is capped at `High`. `Critical` doesn't age, because it is already at the top.
 
-Aging changes position in line, not eligibility for reserved capacity. An aged `Background` transaction can overtake newer ordinary work, but it still cannot consume a reserved slot.
+Aging changes the position in line. It doesn't change the eligibility for reserved capacity. An aged `Background` transaction can overtake newer ordinary work, but it can't use a reserved slot.
 
 Set `TransactionPriorityAgingThreshold` to `0` to disable aging.
 
 ## Queue Backpressure
 
-`TransactionPriorityMaxQueued` bounds how many callers may wait per gate. When the queue is full, Kahuna refuses admission immediately and returns `AdmissionRefused`.
+`TransactionPriorityMaxQueued` bounds how many callers may wait per gate. When the queue is full, admission fails immediately with `AdmissionRefused`.
 
-No transaction has started in that case, so retrying is safe. Clients should back off and retry rather than treating it as a conflict.
+No transaction has started in that case. This means that a retry is safe. Clients should back off and retry. This result isn't a conflict.
 
-Admission wait is budgeted separately from transaction lifetime:
+Admission wait is budgeted separately from transaction lifetime.
 
 - `AdmissionWaitMs` on `KahunaTransactionOptions` controls how long an interactive session waits to start.
 - `admissionWait` in a script `begin (...)` block controls how long that script waits to start.
-- `timeout` still controls the admitted transaction lifetime or script execution time.
+- `timeout` controls the admitted transaction lifetime or script execution time.
 
 An explicit `admissionWait=0` means "start only if a slot is free right now". Omitting the option uses the server default, and negative values are refused as script errors.
 
 If the caller's admission budget expires before a slot opens, Kahuna returns `AdmissionRefused`.
 
-`AdmissionRefused` and `MustRetry` are both retryable, but they mean different things. Use backoff for `AdmissionRefused` because the node is shedding load. Retry `MustRetry` promptly because it usually means a transient routing, leadership, or replication condition.
+`AdmissionRefused` and `MustRetry` are both retryable, but they mean different things. Use backoff for `AdmissionRefused` because the node is shedding load. Retry `MustRetry` promptly, because it usually means a transient condition, for example a leadership change.
 
 ## Configuration
 
@@ -221,4 +221,4 @@ Transaction admission metrics are published on the `Kahuna` meter. Each instrume
 | `kahuna.tx_admission.abandoned_while_waiting` | Waiters whose admission budget expired before they started. |
 | `kahuna.tx_admission.rejected_queue_full` | Requests refused because the wait queue was full. |
 
-Watch `queued` first. If it stays zero, the gate is transparent. If `queued` is sustained for `High` or `Critical`, the ceiling may be too low or a reserve may be needed. If `rejected_queue_full` rises, the node is shedding transaction starts and callers should be backing off.
+Watch `queued` first. If it remains zero, the gate is transparent. If `queued` is sustained for `High` or `Critical`, the ceiling may be too low or a reserve may be needed. If `rejected_queue_full` rises, the node is shedding transaction starts and callers should be backing off.

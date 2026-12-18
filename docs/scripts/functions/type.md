@@ -37,10 +37,10 @@ Values read from the key/value store or passed as placeholders may not have the 
 | `null` | error | error | error | `""` |
 | array | error | error | error | error |
 
-- `to_int` truncates a float toward zero only if it is within int64 range. An out-of-range value is an error, not a saturated endpoint. Use `round(x, 0)` first when you need rounding instead of truncation.
-- Numeric strings use invariant culture (`.` for decimals, no thousands separator). `to_double` requires a finite result: `"NaN"`, `"Infinity"`, and overflowing values fail conversion.
-- A string that does not parse is a script error, not `0`: `to_int("abc")`, `to_int("4.2")`, and `to_int("0x10")` all fail. Use `to_double` for strings with a decimal point.
-- `to_bool` never fails on a string. Every string other than `"true"` (compared case-insensitively) becomes `false`, including `"yes"`, `"1"`, and `"TRUE "` with a trailing space.
-- `to_str(null)` returns an empty string, not `null`.
+- `to_int` truncates a float toward zero only if it is within int64 range. An out-of-range value is an error. It isn't clamped to the range limit. Use `round(x, 0)` first when you need rounding.
+- Numeric strings use invariant culture (`.` for decimals, no thousands separator). `to_double` requires a finite result. For example, `"NaN"` and `"Infinity"` fail conversion, and so do overflowing values.
+- A string that doesn't parse is a script error. The result isn't `0`. For example, `to_int("abc")` and `to_int("4.2")` fail, and so does `to_int("0x10")`. Use `to_double` for strings with a decimal point.
+- `to_bool` doesn't fail on a string. Any string other than `"true"` (compared case-insensitively) becomes `false`. Examples are `"yes"` and `"1"`, and `"TRUE "` with a trailing space.
+- `to_str(null)` returns an empty string. It doesn't return `null`.
 
-Values read with `get` and the other read commands, and every placeholder value, are strings. Cast them before you use a function that requires a number, such as [`min`](/docs/scripts/functions/math/). Arithmetic and comparison operators convert numeric strings on their own.
+Values read with `get` and the other read commands are strings, and placeholder values are also strings. Cast them before you use a function that requires a number, such as [`min`](/docs/scripts/functions/math/). Arithmetic and comparison operators convert numeric strings on their own.

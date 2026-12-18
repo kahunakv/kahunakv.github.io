@@ -28,8 +28,22 @@
     <PublishTrimmed>true</PublishTrimmed>
   </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Kahuna.Core" Version="1.17.3" />
+  <!--
+    Kahuna.Core comes from the source in the sibling repository ../kahuna when it is present, so that a
+    rebuild picks up the latest engine. Set KahunaSource to use a checkout in another folder. Without a
+    checkout, the build uses the published package.
+  -->
+  <PropertyGroup>
+    <KahunaSource Condition="'$(KahunaSource)' == ''">$(MSBuildThisFileDirectory)../../kahuna</KahunaSource>
+    <KahunaCoreProject>$(KahunaSource)/Kahuna.Core/Kahuna.Core.csproj</KahunaCoreProject>
+  </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(KahunaCoreProject)')">
+    <ProjectReference Include="$(KahunaCoreProject)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!Exists('$(KahunaCoreProject)')">
+    <PackageReference Include="Kahuna.Core" Version="1.19.2" />
   </ItemGroup>
 
 </Project>

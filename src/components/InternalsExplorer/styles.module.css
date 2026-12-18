@@ -1,7 +1,7 @@
 .section {
   --pine: #022c22;
   --spring: #00bc7d;
-  --evergreen: #007a55;
+  --evergreen: var(--kahuna-evergreen);
   --graphite: #59635e;
   --line: #e3ebe7;
   --editor-bg: #0a1411;
@@ -94,8 +94,8 @@
 
 .controlButton:disabled { opacity: 0.4; cursor: default; }
 
-.nextButton { background: #02864c; color: #fff; box-shadow: 0 1px 0 rgba(107, 213, 79, 0.55) inset, 0 6px 16px -8px rgba(27, 188, 72, 0.75); }
-.nextButton:hover { background: #026c40; }
+.nextButton { background: var(--evergreen); color: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16) inset, 0 6px 16px -8px rgba(0, 100, 72, 0.4); }
+.nextButton:hover { background: var(--kahuna-evergreen-hover); }
 
 /* Layout */
 .layout {

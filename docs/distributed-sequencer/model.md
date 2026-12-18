@@ -1,6 +1,6 @@
 # Sequence Model and Allocation
 
-A Kahuna sequence is a named counter, like a database identity column that several services can share. Values increase per sequence name, not globally across every sequence in the cluster. Read this page to understand how values are allocated, why `CurrentValue` can be ahead of the values your application has used, and what an update changes.
+A Kahuna sequence is a named counter, like a database identity column that several services can share. Values increase for each sequence name. They don't increase globally across all sequences in the cluster. This page explains how values are allocated and why `CurrentValue` can be ahead of the values that your application used. It also explains what an update changes.
 
 ## State
 
@@ -18,7 +18,7 @@ A Kahuna sequence is a named counter, like a database identity column that sever
 | `CreatedAt` | [Hybrid logical clock (HLC)](/docs/glossary/#hybrid-logical-clock-hlc) timestamp when the sequence was created. |
 | `UpdatedAt` | HLC timestamp when the sequence was last changed. |
 
-Defaults:
+A sequence has these defaults.
 
 - `InitialValue`: `0`
 - `Increment`: `1`
@@ -34,9 +34,9 @@ The sequence record is stored under the reserved internal key `__kahuna:sequence
 
 `next` allocates one value. The sequence is owned by the [leader](/docs/glossary/#leader-follower-and-learner) of its partition, which usually serves the value from an in-memory block that it already reserved durably.
 
-With the default block size of `1000`, the first allocation for a sequence created at `0` reserves `1..1000` in one [Raft](/docs/glossary/#raft) commit. `GetSequence` then reports `CurrentValue = 1000`, even if only a few values from that block have been handed out. Treat `CurrentValue` as the reserved high-water mark, not the last value consumed by an application.
+With the default block size of `1000`, the first allocation for a sequence created at `0` reserves `1..1000` in one [Raft](/docs/glossary/#raft) commit. `GetSequence` then reports `CurrentValue = 1000`, even if only a few values from that block have been handed out. Treat `CurrentValue` as the reserved high-water mark. It isn't the last value that an application consumed.
 
-The diagram shows the first two `next` calls on a new `orders` sequence. Only the first one waits for a Raft commit:
+The diagram shows the first two `next` calls on a new `orders` sequence. Only the first call waits for a Raft commit.
 
 ```mermaid
 sequenceDiagram
@@ -54,7 +54,7 @@ sequenceDiagram
 
 ## Range Reservation
 
-`reserve` allocates a contiguous range. If `orders` has `CurrentValue = 100`, `Increment = 1`, and the caller reserves `50`, Kahuna returns:
+`reserve` allocates a contiguous range. If `orders` has `CurrentValue = 100`, `Increment = 1`, and the caller reserves `50`, Kahuna returns this range.
 
 ```text
 Start = 101
@@ -66,9 +66,9 @@ Range reservations for the same sequence do not overlap. After the reservation c
 
 ## Block Size
 
-`SequencerBlockSize` controls how many values the owner reserves in one durable write. The owner reserves a block with a [compare-and-set](/docs/glossary/#compare-and-set-cas) on the sequence record, which fails if the record changed since the owner read it. A larger block amortizes one Raft commit across more values. A smaller block reduces skipped values after restarts, evictions, or ownership changes.
+`SequencerBlockSize` controls how many values the owner reserves in one durable write. The owner reserves a block with a [compare-and-set](/docs/glossary/#compare-and-set-cas) on the sequence record, which fails if the record changed since the owner read it. A larger block amortizes one Raft commit across more values. A smaller block reduces skipped values after restarts or ownership changes.
 
-A sequence can override the server-wide value with its own `blockSize` at create or update time:
+A sequence can override the server-wide value with a separate `blockSize` when you create or update it.
 
 ```bash
 kahuna-cli --create-sequence invoices --block-size 1
@@ -80,7 +80,7 @@ Use `blockSize = 1` for domains that need one durable commit per value. This is 
 
 ## Updating a Sequence
 
-`update` rewrites sequence parameters without deleting the record. It can set:
+`update` rewrites sequence parameters, and the record isn't deleted. It can set these parameters.
 
 | Field | Effect |
 |-------|--------|
@@ -92,9 +92,9 @@ Use `blockSize = 1` for domains that need one durable commit per value. This is 
 | `blockSize` | New per-sequence block size. Must be at least `1`. |
 | `removeBlockSize` | Return the sequence to the server-wide block size. |
 
-An update starts a new `Incarnation` and clears stored idempotency entries. Guarantees such as uniqueness are scoped to one incarnation, so lowering `currentValue` can intentionally reissue numbers used by an older incarnation.
+An update starts a new `Incarnation` and clears stored idempotency entries. Guarantees such as uniqueness are scoped to one incarnation. This means that a lower `currentValue` can intentionally reissue numbers used by an older incarnation.
 
-A node that owned the sequence earlier may still hold an old in-memory block. So that it cannot keep serving values from that block, Kahuna waits one `SequencerBlockLease` (five seconds by default) before reporting a successful update, and allocations for that sequence return `MustRetry` in the meantime:
+A node that owned the sequence earlier can have an old in-memory block. To prevent it from serving values from that block, Kahuna waits one `SequencerBlockLease` (five seconds by default) before it returns a successful update. During that time, allocations for that sequence return `MustRetry`.
 
 ```mermaid
 sequenceDiagram

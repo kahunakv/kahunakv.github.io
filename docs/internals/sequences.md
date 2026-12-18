@@ -1,20 +1,20 @@
 # Sequences Internals
 
-A sequence works like a database identity column shared by every node: each allocation returns values no other caller receives, even across retries and leader changes. Read this page to see how Kahuna builds that on the key/value subsystem, and why unused values become gaps rather than duplicates.
+A sequence works like a database identity column that all nodes share. Each allocation returns values that no other caller receives, even across retries and leader changes. This page shows how Kahuna builds sequences on the key/value subsystem. It also explains why unused values become gaps. They don't become duplicates.
 
 ## Reserved Keyspace
 
-Sequence state is stored under a reserved internal prefix:
+Sequence state is stored under a reserved internal prefix.
 
 ```text
 __kahuna:sequences:{sequence-name}
 ```
 
-This lets sequences reuse the existing routing, [Raft](/docs/glossary/#raft) replication, compare-and-set, and persistence behavior of key/value entries.
+This means that sequences reuse the routing and the persistence behavior of key/value entries, including [Raft](/docs/glossary/#raft) replication and compare-and-set.
 
 ## State Format
 
-`SequencerManager` serializes sequence state in Kahuna's binary sequence format. Older JSON and earlier binary records are still readable and migrate forward on the next write. The state includes:
+`SequencerManager` serializes sequence state in Kahuna's binary sequence format. Older JSON and earlier binary records are also readable, and they migrate forward on the next write. The state has these fields.
 
 - Sequence name
 - Current value
@@ -30,7 +30,7 @@ Public clients see this state as `KahunaSequence` or `ReadOnlySequenceEntry`.
 
 ## Allocation Flow
 
-For `next` and `reserve`:
+`next` and `reserve` follow these steps.
 
 1. Validate the sequence name and durability.
 2. Load the sequence state from the reserved key.
@@ -46,20 +46,20 @@ The compare-revision write is what prevents overlapping allocations when multipl
 
 ## Block Lease and Updates
 
-`SequencerBlockLease` bounds how long an actor may serve a reserved block without revalidating the durable record. This limits the stale-owner window after a leadership change.
+`SequencerBlockLease` limits how long an actor can serve a reserved block before it must revalidate the durable record. This limits the stale-owner window after a leadership change.
 
-`UpdateSequence` rewrites sequence parameters, increments `Incarnation`, clears idempotency records, and waits one block lease before reporting success. During that same window, allocations for the updated sequence return `MustRetry`. This keeps old and new incarnations from issuing values at the same time after the update is reported complete.
+`UpdateSequence` rewrites sequence parameters and increments `Incarnation`. It also clears idempotency records and waits one block lease before it returns success. During that window, allocations for the updated sequence return `MustRetry`. This means that old and new incarnations can't issue values at the same time after the update is reported complete.
 
-A node configured with `SequencerBlockLease = 0` refuses sequence updates because stale blocks would never be forced to revalidate.
+A node configured with `SequencerBlockLease = 0` doesn't allow sequence updates. With a zero lease, stale blocks wouldn't have to revalidate.
 
 ## One Request at a Time
 
-Each sequence is owned by one `SequenceActor` on the leader of its [partition](/docs/glossary/#partition). The actor processes requests one at a time, so it can hand out values from its resident block without a lock. This is not the distributed correctness mechanism: a block reservation lands only if the durable record still carries the revision the actor read, so even a former leader that has not yet learned it lost the partition cannot reserve a range that overlaps the new leader's.
+Each sequence is owned by one `SequenceActor` on the leader of its [partition](/docs/glossary/#partition). The actor processes requests one at a time. This means that it can hand out values from its resident block, and it doesn't need a lock. However, this isn't the distributed correctness mechanism. A block reservation lands only if the durable record has the same revision that the actor read. This means that a former leader can't reserve a range that overlaps the range of the new leader. This is true even if the former leader doesn't know yet that it lost the partition.
 
-Unused values in an abandoned block, after a restart, an eviction, or an ownership change, become gaps, never duplicates. This holds within one incarnation of the sequence; the block lease above bounds the window across incarnations.
+An abandoned block can have unused values, for example after a restart or an ownership change. These values become gaps. They don't become duplicates. This guarantee applies within one incarnation of the sequence. The block lease above bounds the window across incarnations.
 
 ## Idempotency Storage
 
-When an idempotency key is provided, the resulting allocation is stored in the sequence state. A retry with the same idempotency key returns the stored allocation instead of consuming another range.
+When an idempotency key is provided, the resulting allocation is stored in the sequence state. A retry with the same idempotency key returns the stored allocation. It doesn't consume another range.
 
-The stored idempotency key is scoped as a reservation entry, so `next` is treated as a range reservation with `count = 1`.
+The stored idempotency key is scoped as a reservation entry. This means that `next` is treated as a range reservation with `count = 1`.

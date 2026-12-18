@@ -1,7 +1,7 @@
 .heroBanner {
   --pine: #022c22;
   --spring: #00bc7d;
-  --evergreen: #007a55;
+  --evergreen: var(--kahuna-evergreen);
   --mist: #e5e7eb;
   --mint-surface: #edf9f3;
   --graphite: #59635e;
@@ -10,8 +10,8 @@
   padding: 3.5rem 0 5.5rem;
   color: var(--pine);
   background:
-    radial-gradient(circle at 84% 14%, rgba(27, 188, 72, 0.18), transparent 21rem),
-    radial-gradient(circle at 96% 62%, rgba(107, 213, 79, 0.12), transparent 18rem),
+    radial-gradient(circle at 84% 14%, rgba(0, 188, 125, 0.14), transparent 21rem),
+    radial-gradient(circle at 96% 62%, rgba(94, 224, 176, 0.12), transparent 18rem),
     linear-gradient(180deg, #fff 0%, #f4fcf8 100%);
   border-bottom: 1px solid #d4eee1;
 }
@@ -24,16 +24,13 @@
 .heroSubtitle strong { color: var(--pine); font-weight: 650; }
 
 .buttons, .footerActions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
-.footerActions { --pine: #022c22; --spring: #00bc7d; --evergreen: #007a55; --mint-surface: #edf9f3; }
-/* Greens from the chameleon logo: body #1bbc48, highlight #6bd54f, shade #02864c, dark shade #026c40.
-   Primary buttons use the shade so white text passes WCAG AA (about 4.6:1). */
-.heroBanner, .footerActions { --logo-green: #1bbc48; --logo-light: #6bd54f; --logo-deep: #02864c; --logo-darker: #026c40; }
+.footerActions { --pine: #022c22; --spring: #00bc7d; --evergreen: var(--kahuna-evergreen); --mint-surface: #edf9f3; }
 .heroBanner :global(.button), .footerActions :global(.button) { border-radius: 999px; font-weight: 650; transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease; }
-.heroBanner :global(.button--primary), .footerActions :global(.button--primary) { border-color: var(--logo-deep); background: var(--logo-deep); color: #fff; box-shadow: 0 1px 0 rgba(107, 213, 79, 0.55) inset, 0 10px 24px -12px rgba(27, 188, 72, 0.75); }
-.heroBanner :global(.button--primary:hover), .footerActions :global(.button--primary:hover) { border-color: var(--logo-darker); background: var(--logo-darker); color: #fff; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(107, 213, 79, 0.55) inset, 0 14px 28px -12px rgba(27, 188, 72, 0.85); }
+.heroBanner :global(.button--primary), .footerActions :global(.button--primary) { border-color: var(--kahuna-evergreen); background: var(--kahuna-evergreen); color: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16) inset, 0 10px 24px -12px rgba(0, 100, 72, 0.4); }
+.heroBanner :global(.button--primary:hover), .footerActions :global(.button--primary:hover) { border-color: var(--kahuna-evergreen-hover); background: var(--kahuna-evergreen-hover); color: #fff; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.16) inset, 0 14px 28px -12px rgba(0, 100, 72, 0.55); }
 .heroBanner :global(.button--primary:active), .footerActions :global(.button--primary:active) { transform: none; box-shadow: none; }
 .heroBanner :global(.button--secondary), .footerActions :global(.button--secondary) { border-color: #c5ddd2; background: rgba(255, 255, 255, 0.66); color: var(--pine); }
-.heroBanner :global(.button--secondary:hover), .footerActions :global(.button--secondary:hover) { border-color: var(--logo-green); background: var(--mint-surface); color: var(--logo-deep); }
+.heroBanner :global(.button--secondary:hover), .footerActions :global(.button--secondary:hover) { border-color: var(--spring); background: var(--mint-surface); color: var(--kahuna-evergreen); }
 
 .heroMedia { display: flex; align-items: center; justify-content: center; min-width: 0; padding: 0.75rem; border: 1px solid rgba(0, 122, 85, 0.14); border-radius: 2rem; background: rgba(255, 255, 255, 0.55); }
 
@@ -69,14 +66,14 @@
 
 .proofGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 3rem; }
 .proofPill { display: flex; min-height: 5.5rem; align-items: center; gap: 0.7rem; padding: 1rem; color: #214137; border: 1px solid rgba(0, 122, 85, 0.13); border-radius: 1rem; background: rgba(255, 255, 255, 0.72); font-size: 0.84rem; font-weight: 600; line-height: 1.35; }
-.proofIcon { display: inline-flex; width: 1.2rem; height: 1.2rem; flex: 0 0 auto; color: #1bbc48; }
+.proofIcon { display: inline-flex; width: 1.2rem; height: 1.2rem; flex: 0 0 auto; color: var(--kahuna-evergreen); }
 .proofIcon svg, .cardIcon svg { display: block; width: 1.3rem; height: 1.3rem; }
 
 .primarySection, .bandSection { padding: clamp(4.75rem, 8vw, 7.25rem) 0; }
 .primarySection { background: #fff; color: #022c22; opacity: 1; }
 .bandSection { background: #edf9f3; color: #022c22; border-top: 1px solid #d9eee4; border-bottom: 1px solid #d9eee4; opacity: 1; }
 .sectionHeading { max-width: 48rem; margin-bottom: 2.5rem; }
-.sectionEyebrow { color: #007a55; }
+.sectionEyebrow { color: var(--kahuna-evergreen); }
 .sectionTitle { margin: 0; color: #022c22 !important; font-size: clamp(2.3rem, 4vw, 3.5rem); font-weight: 700; line-height: 1; letter-spacing: -0.047em; }
 .sectionSubtitle { max-width: 43rem; margin: 1rem 0 0; color: #59635e !important; font-size: 1.08rem; line-height: 1.58; }
 
@@ -84,7 +81,7 @@
 .advantageCard, .fitCard { height: 100%; border: 1px solid #e5e7eb; border-radius: 1rem; background: #fff; }
 .advantageCard { padding: 2rem; }
 .cardHeader { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 1rem; }
-.cardIcon { display: inline-flex; width: 2.3rem; height: 2.3rem; flex: 0 0 auto; align-items: center; justify-content: center; color: #007a55; border-radius: 0.75rem; background: rgba(0, 122, 85, 0.09); }
+.cardIcon { display: inline-flex; width: 2.3rem; height: 2.3rem; flex: 0 0 auto; align-items: center; justify-content: center; color: var(--kahuna-evergreen); border-radius: 0.75rem; background: rgba(0, 122, 85, 0.09); }
 .cardTitle { margin: 0; color: #022c22 !important; font-size: 1.15rem; letter-spacing: -0.024em; }
 .cardDescription { margin: 0; color: #59635e !important; line-height: 1.62; }
 .cardDescription + .cardDescription { margin-top: 1rem; }
@@ -93,7 +90,7 @@
 .fitCard { padding: clamp(1.75rem, 3vw, 2.5rem); }
 .fitCard:first-child { border-color: #bee6d5; background: #f8fdfa; }
 .fitList { margin: 0; padding-left: 1.25rem; color: #59635e !important; line-height: 1.6; }
-.fitList li::marker { color: #1bbc48; }
+.fitList li::marker { color: var(--kahuna-evergreen); }
 .fitList li + li { margin-top: 0.55rem; }
 
 @media screen and (max-width: 996px) {

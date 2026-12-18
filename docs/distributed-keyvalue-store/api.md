@@ -9,22 +9,26 @@ Use the .NET or TypeScript client from application code. Use the Kahuna CLI to i
 
 Each operation takes a durability level, persistent or ephemeral; see [Durability Levels](/docs/architecture/durability-levels/).
 
-For payload, batch, page, and transaction bounds, see [Key/Value Request Limits](/docs/distributed-keyvalue-store/request-limits/).
+For payload and transaction bounds, see [Key/Value Request Limits](/docs/distributed-keyvalue-store/request-limits/).
 
 ## Payload Values
 
-Values are byte payloads. A `null` payload means the key exists without a value, while an empty byte array means the key exists with a zero-byte value. Kahuna preserves that difference over both REST and gRPC, including compare-value operations and transaction results.
+Values are byte payloads. A `null` payload means that the key exists, but it doesn't have a value. An empty byte array means the key exists with a zero-byte value. Kahuna preserves that difference over both REST and gRPC, including compare-value operations and transaction results.
 
-In REST JSON, `null` stays `null` and any byte array is encoded as base64. That means a zero-byte payload is the empty base64 string `""`.
+In REST JSON, `null` remains `null`, and any byte array is encoded as base64. That means a zero-byte payload is the empty base64 string `""`.
+
+## Transaction Record Anchor
+
+Transactional set, delete, extend, and delete-many responses can include `recordAnchorKey` in REST or `RecordAnchorKey` in gRPC. Retain the first anchor returned and send it with commit and rollback so the server can find the [durable decision](/docs/distributed-keyvalue-store/transactions/#recovering-a-lost-session) if the session is lost. Batch set over these transports does not return an anchor.
 
 ## Set
 
-Creates or overwrites a key. Optional flags make the write depend on whether the key exists, its current value, or its current revision. Script syntax: [`set`](/docs/scripts/commands/set/) (persistent) and [`eset`](/docs/scripts/commands/eset/) (ephemeral).
+Creates or overwrites a key. Optional flags make the write conditional, for example on whether the key exists or on its current revision. Script syntax: [`set`](/docs/scripts/commands/set/) (persistent) and [`eset`](/docs/scripts/commands/eset/) (ephemeral).
 
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Sets a key/value only if not exists:
+This command sets a key only if it doesn't exist.
 
 ```kahuna
 set `my-config` "my-value" nx
@@ -33,7 +37,7 @@ set `my-config` "my-value" nx
 r3 set 11ms
 ```
 
-Sets a key/value only if exists:
+This command sets a key only if it exists.
 
 ```kahuna
 set `my-config` "my-value" xx
@@ -42,7 +46,7 @@ set `my-config` "my-value" xx
 r4 set 10ms
 ```
 
-Sets a key/value:
+This command sets a key.
 
 ```kahuna
 set `my-config` "my-value"
@@ -51,7 +55,7 @@ set `my-config` "my-value"
 r5 set 13ms
 ```
 
-Sets a key/value with an expiration of 10 sec:
+This command sets a key that expires after 10 seconds.
 
 ```kahuna
 set `my-config` "my-value" ex 10000
@@ -60,7 +64,7 @@ set `my-config` "my-value" ex 10000
 r6 set 12ms
 ```
 
-Sets a key/value using command line arguments:
+This command sets a key with command-line arguments.
 
 ```bash
 kahuna-cli --set my-config --value my-value
@@ -93,12 +97,13 @@ Task<KahunaKeyValue> SetKeyValue(
 - **key:** A unique identifier for the key/value pair.
 - **value:** The data object associated with the key. `null` is distinct from an empty byte array.
 - **expiryTime:** The expiration time of the key in milliseconds.
-- **flags:**
+- **flags:** Conditions for the write.
   - If `KeyValueFlags.SetIfExists` is specified, the value is set only if the key already exists.
   - If `KeyValueFlags.SetIfNotExists` is specified, the value is set only if the key does not exist.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the key's value was modified.
 - **Revision:** The key's current revision after the operation.
 
@@ -182,7 +187,7 @@ Sets or overwrites key/value pairs but only if the current value matches a speci
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Sets a key/value only if the current value is "current-value":
+This command sets a key only if its current value is "current-value".
 
 ```text
 kahuna-cli> set `my-config` "current-value"
@@ -215,7 +220,8 @@ Task<KahunaKeyValue> TryCompareValueAndSetKeyValue(
 - **expiryTime:** The expiration time of the key in milliseconds.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the comparison matched and the key was modified.
 - **Revision:** The key's current revision after the operation.
 
@@ -257,7 +263,7 @@ Sets or overwrites key/value pairs but only if the current revision matches a sp
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Sets a key/value only if its current revision is **4**:
+This command sets a key only if its current revision is **4**.
 
 ```text
 kahuna-cli> set `my-config` "my-value"
@@ -290,7 +296,8 @@ Task<KahunaKeyValue> TryCompareRevisionAndSetKeyValue(
 - **expiryTime:** The expiration time of the key in milliseconds.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the revision matched and the key was modified.
 - **Revision:** The key's current revision after the operation.
 
@@ -333,7 +340,7 @@ Retrieves the value of a key along with its revision. If the key does not exist,
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Gets key/values:
+This session reads a key before and after it is set.
 
 ```text
 kahuna-cli> get `my-config`
@@ -362,12 +369,11 @@ Task<KahunaKeyValue> GetKeyValue(
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 - **snapshotMs:** Optional Unix-epoch-ms snapshot timestamp. `0` means latest.
 
-**Returns:**
-- **`KahunaKeyValue`**: Result object with success state, value, revision, and `LastModified`.
+The call returns a **`KahunaKeyValue`** result object. It contains the success state and value, with the revision and `LastModified`.
 
 **Example**
 
-Gets key/value pair:
+This code reads a key.
 
 ```csharp
 var result = await client.GetKeyValue(
@@ -385,7 +391,7 @@ if (result.Success)
 </TabItem>
 <TabItem value="typescript" label="TypeScript">
 
-Gets key/value pair:
+This code reads a key.
 
 ```ts
 const result = await client.get("my-config", {
@@ -410,7 +416,7 @@ Retrieves the value of a key at the specific revision. If the key/revision combi
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Gets key/values:
+This session sets a key several times, and then reads its earlier revisions.
 
 ```text
 kahuna-cli> set `my-config` "my-value"
@@ -445,7 +451,8 @@ Task<KahunaKeyValue> GetKeyValueRevision(
 - **revision:** The revision to be returned.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the key exists at the requested revision.
 - **Value:** The value associated with the key.
 - **Revision:** The queried revision.
@@ -480,12 +487,12 @@ Use `AT <revision>` or a client revision-read method when you know the exact rev
 
 ## Get By Bucket
 
-Retrieves key/value pairs that share the same [bucket](/docs/distributed-keyvalue-store/buckets/). The operation is consistent when the prefix identifies a single-partition bucket, because all keys in that bucket are routed to the same partition. Script syntax: [`get by bucket`](/docs/scripts/commands/get-by-bucket/) and [`eget by bucket`](/docs/scripts/commands/eget-by-bucket/).
+Retrieves key/value pairs that share the same [bucket](/docs/distributed-keyvalue-store/buckets/). The operation is consistent when the prefix identifies a single-partition bucket. All keys in that bucket are routed to the same partition. Script syntax: [`get by bucket`](/docs/scripts/commands/get-by-bucket/) and [`eget by bucket`](/docs/scripts/commands/eget-by-bucket/).
 
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Get key/values by bucket prefix:
+This command reads keys by bucket prefix.
 
 ```bash
 kahuna-cli --set services/auth/instance-1 --value node1
@@ -525,8 +532,8 @@ Task<List<KahunaKeyValue>> GetByBucket(
 - **durability:** Defines whether key durability is **Ephemeral** or **Persistent**.
 - **snapshotMs:** Optional Unix-epoch-ms snapshot timestamp. `0` means latest.
 
-**Returns:**
-**`List<KahunaKeyValue>`**, one item per key found:
+The call returns a **`List<KahunaKeyValue>`** with one item for each key found. Each item has these fields.
+
  - **Key:** The key found.
  - **Value:** The value associated with the key.
  - **Revision:** The current revision of the key.
@@ -564,7 +571,7 @@ Use `get by bucket` for grouped prefixes that are intentionally single-partition
 
 ## Get By Range
 
-Retrieves key/value pairs inside an ordered interval under one prefix. This is the right abstraction for ordered key spaces and bounded range reads.
+Retrieves key/value pairs in an ordered interval under one prefix. This is the right abstraction for ordered key spaces and bounded range reads.
 
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
@@ -595,8 +602,7 @@ Task<List<KahunaKeyValue>> GetByRange(
 - **durability:** Defines whether key durability is **Ephemeral** or **Persistent**.
 - **snapshotMs:** Optional Unix-epoch-ms snapshot timestamp. `0` means latest.
 
-**Returns:**
-- **`List<KahunaKeyValue>`**: Ordered keys in the requested interval.
+The call returns a **`List<KahunaKeyValue>`** with the ordered keys in the requested interval.
 
 **Example**
 
@@ -637,26 +643,26 @@ const users = await client.getByRange(
 
 The top-level clients also expose streaming range scans when you want paged traversal over the latest state or over one stable historical snapshot. In TypeScript, use `scanByRange(...)` as an async iterable.
 
-Range-backed reads are internally paged. If a page repeatedly hits retryable state because a range is moving, leadership is changing, restore is in progress, or an undecided transaction intent blocks visibility, Kahuna returns a retryable error instead of scanning forever. Retry the range read after a short backoff.
+Range-backed reads are internally paged. A page can repeatedly hit a retryable state, for example because a range is moving or an undecided transaction intent blocks visibility. In that case, Kahuna returns a retryable error. It doesn't scan forever. Retry the range read after a short backoff.
 
-In interactive transactions, `GetByRange(...)` is especially useful for ordered key spaces. Under pessimistic locking it can also protect the requested interval with a range lock, preventing phantom inserts and conflicting writes inside that range until the transaction completes.
+In interactive transactions, `GetByRange(...)` is especially useful for ordered key spaces. Under pessimistic locking it can also protect the requested interval with a range lock, preventing phantom inserts and conflicting writes in that range until the transaction completes.
 
 ---
 
 ## Scan By Prefix
 
-Scans every node in the cluster for keys that start with the prefix. Each node returns its keys as they are at the moment it is visited, so the result can contain stale data. This operation is slow because it visits every node and every internal worker. Script syntax: [`scan by prefix`](/docs/scripts/commands/scan-by-prefix/) and [`escan by prefix`](/docs/scripts/commands/escan-by-prefix/).
+Scans all nodes in the cluster for keys that start with the prefix. Each node returns its keys as they are at the moment it is visited. This means that the result can contain stale data. This operation is slow because it visits all nodes and all internal workers. Script syntax: [`scan by prefix`](/docs/scripts/commands/scan-by-prefix/) and [`escan by prefix`](/docs/scripts/commands/escan-by-prefix/).
 
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Run this command in the Kahuna shell:
+Run this command in the Kahuna shell.
 
 ```kahuna
 scan by prefix `services/auth`
 ```
 
-Or use a command-line flag:
+You can also use a command-line flag.
 
 ```bash
 kahuna-cli --scan-by-prefix services/auth
@@ -678,8 +684,8 @@ Task<List<KahunaKeyValue>> ScanAllByPrefix(
 - **durability:** Defines whether key durability is **Ephemeral** or **Persistent**.
 - **snapshotMs:** Optional Unix-epoch-ms snapshot timestamp. `0` means latest.
 
-**Returns:**
-**`List<KahunaKeyValue>`**, one item per key found:
+The call returns a **`List<KahunaKeyValue>`** with one item for each key found. Each item has these fields.
+
  - **Key:** The key found.
  - **Value:** The value associated with the key.
  - **Revision:** The current revision of the key.
@@ -717,7 +723,7 @@ Deletes a key and its associated value. Deleting a key does not remove the key h
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Run this command in the Kahuna shell:
+Run this command in the Kahuna shell.
 
 ```kahuna
 delete `my-config`
@@ -739,7 +745,8 @@ Task<KahunaKeyValue> DeleteKeyValue(
 - **key:** The key to be deleted.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the key/value pair was deleted.
 - **Revision:** The tombstone revision created by the delete. For example, deleting a key at revision `0` returns revision `1`, and the next successful set returns revision `2`.
 
@@ -773,7 +780,7 @@ Sets a new expiration time on a key. The key is deleted when it expires. An expi
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Extend a key/value:
+This session sets a key with an expiration, and then extends it.
 
 ```kahuna
 set `my-config` "my-value" ex 10000
@@ -805,7 +812,8 @@ Task<KahunaKeyValue> ExtendKeyValue(
 - **expiresMs:** The expiration time of the key in milliseconds.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the key/value pair was extended.
 - **Revision:** The key's current revision. Extending the key does **not** increment the revision counter.
 
@@ -839,7 +847,7 @@ Checks whether a key exists. Script syntax: [`exists`](/docs/scripts/commands/ex
 <Tabs groupId="client-examples">
 <TabItem value="cli" label="CLI">
 
-Exists key/values:
+This session checks whether a key exists before and after it is set.
 
 ```text
 kahuna-cli> exists `my-config`
@@ -867,7 +875,8 @@ Task<KahunaKeyValue> ExistsKeyValue(
 - **key:** The key to be checked if exists.
 - **durability:** Defines whether the key durability is **Ephemeral** or **Persistent**.
 
-**Returns:**
+The call returns these values.
+
 - **Success:** `true` if the key/value pair exists.
 - **Revision:** The key's current revision at the time of the query.
 

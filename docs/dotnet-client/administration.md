@@ -1,18 +1,24 @@
 # .NET Client: Cluster Administration
 
-Use these APIs when you operate a cluster from code instead of a terminal: an internal admin tool, a runbook script, a deployment pipeline, or a scheduled backup job. The [.NET client](/docs/dotnet-client/) exposes the same operator tasks as the [Kahuna CLI](/docs/kahuna-cli/): cluster membership and [replica](/docs/glossary/#replica-and-replication-factor) placement, key-range administration, and backups with [point-in-time restore](/docs/glossary/#point-in-time-recovery-pitr). These calls are not routed by key. Keep them out of request paths.
+Use these APIs when you operate a cluster from code, for example from an internal admin tool or a scheduled backup job. The [.NET client](/docs/dotnet-client/) exposes the same operator tasks as the [Kahuna CLI](/docs/kahuna-cli/).
+
+- Cluster membership and [replica](/docs/glossary/#replica-and-replication-factor) placement
+- Key-range administration
+- Backups with [point-in-time restore](/docs/glossary/#point-in-time-recovery-pitr)
+
+These calls aren't routed by key. Keep them out of request paths.
 
 When servers require an admin key, configure `KahunaOptions.AdminApiKey`. See [Admin Operations Authorization](/docs/admin-operations-authorization/) for setup and protected operations. Read-only views do not require the key.
 
 ## Choosing the Target Node
 
-Range administration, cluster placement, and leave calls accept an optional `nodeUrl` argument. Pass it when the call must reach one specific node.
+Range administration and cluster placement calls take an optional `nodeUrl` argument. Leave calls also take it. Pass it when the call must reach one specific node.
 
-Cluster membership, backup, restore, snapshot-hold, and history-hold calls take no `nodeUrl` and rotate through the configured endpoints. A backup catalog belongs to the node that serves the call, so create a client with a single endpoint for backup and restore work. See [Client Leader-Aware Routing](/docs/client-routing/#what-routes) for how each call family is routed.
+The other calls, for example membership and backup calls, don't take a `nodeUrl`. They rotate through the configured endpoints. A backup catalog belongs to the node that serves the call. For backup and restore work, create a client with a single endpoint. See [Client Leader-Aware Routing](/docs/client-routing/#what-routes) for how each call family is routed.
 
 ## Cluster Membership
 
-`GetClusterMembership()` returns the current roster, membership version, the contacted node's local role, and whether that node has completed cluster initialization:
+`GetClusterMembership()` returns the current roster and membership version. It also returns the local role of the contacted node, and whether that node completed cluster initialization.
 
 ```csharp
 KahunaClusterMembershipResponse membership =
@@ -26,7 +32,7 @@ Use the server readiness endpoint `GET /v1/cluster/health` for load balancer and
 
 ## Replica Placement
 
-`GetClusterPlacement()` returns the committed per-partition replica map:
+`GetClusterPlacement()` returns the committed replica map for each partition.
 
 ```csharp
 KahunaClusterPlacementResponse placement =
@@ -36,14 +42,14 @@ Console.WriteLine($"RF={placement.ReplicationFactor}");
 Console.WriteLine($"HostedHere={placement.HostedPartitionCount}");
 ```
 
-When you need to inspect one node's local hosting view, pass that endpoint explicitly:
+To inspect the local hosting view of one node, pass that endpoint explicitly.
 
 ```csharp
 KahunaClusterPlacementResponse nodePlacement =
     await client.GetClusterPlacement("https://kahuna-2:8082");
 ```
 
-`SetReplicationFactor(...)` commits a per-partition replication-factor override. `0` clears the override so the partition inherits the server-wide replication factor:
+`SetReplicationFactor(...)` commits a per-partition replication-factor override. `0` clears the override, and the partition then inherits the server-wide replication factor.
 
 ```csharp
 KahunaSetReplicationFactorResponse response =
@@ -60,7 +66,7 @@ The change adjusts the placement target. Replica movement happens later through 
 
 ## Leaving the Cluster
 
-`LeaveCluster(...)` asks a running node to decommission itself by committing its removal from the roster:
+`LeaveCluster(...)` asks a running node to decommission itself. The node commits its removal from the roster.
 
 ```csharp
 KahunaClusterLeaveResponse left =
@@ -75,7 +81,7 @@ if (left.Drained)
 
 When the client was created with multiple endpoints, `nodeUrl` is required so the call does not decommission an arbitrary round-robin target.
 
-`Outcome == "Evicted"` is retryable: the node was evicted during its leave attempt without evacuating replicas. Keep it running until it rejoins, then retry. See [Replication Factor and Replica Placement](/docs/replica-placement/) for the server-side behavior behind these APIs.
+`Outcome == "Evicted"` is retryable: the node was evicted during its leave attempt, before it evacuated its replicas. Keep it running until it rejoins, then retry. See [Replication Factor and Replica Placement](/docs/replica-placement/) for the server-side behavior behind these APIs.
 
 ## Key-Range Administration
 
@@ -88,9 +94,9 @@ KahunaRegisterKeyRangeResponse registered =
 Console.WriteLine($"{registered.Status} {registered.RoutingMode}");
 ```
 
-Registration switches the key space to range routing and, if needed, seeds the first replicated range descriptor, which covers the whole key space. You register once: other nodes pick up the routing mode from the committed range map. The CLI also contacts every endpoint you pass to verify their local routing views. See [How a Key Space Becomes Range-Routed](/docs/distributed-keyvalue-store/key-range-sharding/#how-a-key-space-becomes-range-routed).
+Registration switches the key space to range routing and, if needed, seeds the first replicated range descriptor, which covers the complete key space. You register once. Other nodes get the routing mode from the committed range map. The CLI also contacts each endpoint that you pass, to verify its local routing view. See [How a Key Space Becomes Range-Routed](/docs/distributed-keyvalue-store/key-range-sharding/#how-a-key-space-becomes-range-routed).
 
-Inspect the range map:
+This call reads the range map.
 
 ```csharp
 KahunaRangeMapResponse ranges = await client.GetRanges("users");
@@ -103,7 +109,7 @@ foreach (var keySpace in ranges.KeySpaces)
 }
 ```
 
-Force a split at an exact key:
+This call forces a split at an exact key.
 
 ```csharp
 KahunaSplitRangeResponse split =
@@ -116,21 +122,21 @@ if (!split.Determinate)
 }
 ```
 
-Run the merge pass on demand:
+This call starts the merge pass on demand.
 
 ```csharp
 KahunaMergeRangesResponse merged = await client.MergeRanges();
 Console.WriteLine($"{merged.Status}: {merged.Merges}");
 ```
 
-Remove a key space from range routing:
+This call removes a key space from range routing.
 
 ```csharp
 KahunaRemoveKeyRangeResponse removed =
     await client.RemoveKeyRange("users");
 ```
 
-Use key-range administration only for key spaces intentionally modeled as ordered ranges. See [Key-Range Sharding](/docs/distributed-keyvalue-store/key-range-sharding/) for routing behavior, split/merge outcomes, and trade-offs.
+Use key-range administration only for key spaces intentionally modeled as ordered ranges. For routing behavior and trade-offs, see [Key-Range Sharding](/docs/distributed-keyvalue-store/key-range-sharding/).
 
 ## Backup and Point-in-Time Restore
 
@@ -154,7 +160,7 @@ List<KahunaBackupInfo> chain = await client.GetBackupChainAsync(
 );
 ```
 
-Available methods:
+The client has these backup methods.
 
 | Method | Purpose |
 |--------|---------|
@@ -166,7 +172,7 @@ Available methods:
 | `RestoreAsync(leafBackupId, targetDir, targetTimeMs)` | Restore into a new directory on the selected server node |
 | `RunBackupGarbageCollectionAsync(dryRun)` | Sweep orphaned artifacts and enforce backup retention on the selected server node |
 
-Restore through the chain's natural end with `targetTimeMs: 0`:
+To restore through the chain's natural end, use `targetTimeMs: 0`.
 
 ```csharp
 KahunaRestoreResponse restored = await client.RestoreAsync(
@@ -182,7 +188,7 @@ Console.WriteLine($"Coverage: {restored.MinRecoverablePhysicalMs}..{restored.Max
 
 For point-in-time recovery, pass the target HLC physical component as Unix epoch milliseconds. The server treats the value as the inclusive end of that millisecond. `targetDir` refers to the server filesystem. The operation does not replace live state; start a fresh node with the restored directory.
 
-Run backup garbage collection directly, or preview it first:
+You can run backup garbage collection directly, or preview it first.
 
 ```csharp
 KahunaBackupGcResult preview =
@@ -194,8 +200,11 @@ KahunaBackupGcResult applied =
 Console.WriteLine($"Reclaimed {applied.BytesReclaimed} bytes");
 ```
 
-Backup responses expose `RequestedKind`, `ActualKind`, and `SubstitutionReason` so callers can detect when an incremental request had to be replaced by a new full backup. Restore responses expose `Outcome`, `MinRecoverablePhysicalMs`, and `MaxRecoverablePhysicalMs` for typed handling and exact coverage checks.
+| Response | Fields | Use |
+|---|---|---|
+| Backup | `RequestedKind`, `ActualKind`, `SubstitutionReason` | Detect when a new full backup replaced an incremental request. |
+| Restore | `Outcome`, `MinRecoverablePhysicalMs`, `MaxRecoverablePhysicalMs` | Typed handling and exact coverage checks. |
 
 Backup listing entries also expose `ClusterId` and `CoordinatorNode` when the server wrote current-format manifests. In production, use these fields to confirm that all nodes are pointed at the same shared backup catalog and that coordinated backups are not scattered across node-local directories.
 
-See [Backups and Point-in-Time Recovery](/docs/backups-and-point-in-time-recovery/) for server setup, node bootstrap, and restore constraints.
+For server setup and restore constraints, see [Backups and Point-in-Time Recovery](/docs/backups-and-point-in-time-recovery/).

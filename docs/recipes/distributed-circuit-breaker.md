@@ -3,13 +3,13 @@ import TabItem from '@theme/TabItem';
 
 # Distributed Circuit Breaker
 
-A circuit breaker stops callers from sending traffic to a dependency that is already failing. A local breaker works inside one process. A distributed breaker gives a whole fleet one shared window, one state, and one probe budget.
+A circuit breaker stops callers from sending traffic to a dependency that is already failing. A local breaker works in one process. A distributed breaker gives a fleet one shared window and one state, with one probe budget.
 
-Kahuna fits because one Kahuna Script transaction can read the current window, decide, and change the breaker state atomically.
+Kahuna fits because one Kahuna Script transaction can read the current window and change the breaker state atomically.
 
 ## State
 
-Use three states:
+Use three states.
 
 | State | Meaning |
 |-------|---------|
@@ -19,7 +19,7 @@ Use three states:
 
 Move from `open` to `half` lazily. The first caller that sees the open period has elapsed claims a probe slot in the same transaction.
 
-The transitions below match the three scripts on this page. The labels in parentheses are the verdicts the scripts return:
+The transitions below match the three scripts on this page. The labels in parentheses are the verdicts that the scripts return.
 
 ```mermaid
 stateDiagram-v2
@@ -32,9 +32,9 @@ stateDiagram-v2
 
 ## Key Layout
 
-Put one breaker scope on one placement group:
+Put one breaker scope on one placement group.
 
-| Key | Holds |
+| Key | Contains |
 |-----|-------|
 | `<scope>\|cb/state` | `closed`, `open`, or `half` |
 | `<scope>\|cb/gen` | Epoch number for the active observation window |
@@ -43,7 +43,7 @@ Put one breaker scope on one placement group:
 | `<scope>\|cb.obs/<uuid>` | One observation, such as `42:f` or `42:s` |
 | `<scope>\|cb.probe/<uuid>` | One leased probe claim |
 
-The [placement group](/docs/distributed-keyvalue-store/buckets/#placement-groups) is the part before the first `|`, so every key above routes to the same [partition](/docs/glossary/#partition). Each script then works against one partition leader and commits within that partition. On the standalone [embedded node](/docs/embedded-kahuna-node/), or an embedded group with `OnePhaseApplyTimeValidation` enabled, the commit can take the [one-phase transaction path](/docs/internals/transaction-lifecycle/#one-phase-durable-fast-path), which commits a single-partition transaction in one [Raft](/docs/glossary/#raft) proposal. On a Kahuna server, including a single-node one, `OnePhaseApplyTimeValidation` is off and has no command-line option, and these pessimistic scripts hold locks, so they commit through the standard two-phase path, still on that one partition.
+The [placement group](/docs/distributed-keyvalue-store/buckets/#placement-groups) is the part before the first `|`. This means that all keys above route to the same [partition](/docs/glossary/#partition). Each script then works against one partition leader and commits within that partition. On the standalone [embedded node](/docs/embedded-kahuna-node/), or an embedded group with `OnePhaseApplyTimeValidation` enabled, the commit can take the [one-phase transaction path](/docs/internals/transaction-lifecycle/#one-phase-durable-fast-path), which commits a single-partition transaction in one [Raft](/docs/glossary/#raft) proposal. On a Kahuna server, including a single-node server, `OnePhaseApplyTimeValidation` is off, and a command-line option isn't available for it. Also, these pessimistic scripts hold locks. This means that they commit through the standard two-phase path, on that one partition.
 
 ## Record an Outcome
 
@@ -107,11 +107,11 @@ end
 
 Use integer math for ratios. `fails * 1000 >= threshold * total` avoids floating-point edge cases at the boundary.
 
-The script ends with `let answer = verdict` before `commit` instead of `return verdict`. A `return` stops the script before it reaches `commit`, so the transaction aborts and none of its writes apply. The value of the last statement that runs is the script's result, so the client reads the verdict as the first result value. The other two scripts follow the same pattern.
+The script ends with `let answer = verdict` before `commit`. It doesn't use `return verdict`. A `return` stops the script before it reaches `commit`. The transaction then aborts, and none of its writes apply. The value of the last executed statement is the script's result. This means that the client reads the verdict as the first result value. The other two scripts follow the same pattern.
 
 ## Admit a Call
 
-This script returns `closed`, `probe`, or `rejected`.
+This script returns one of three verdicts: `closed`, `probe`, `rejected`.
 
 ```kahuna
 begin (locking=pessimistic, timeout=20000)
@@ -153,7 +153,7 @@ begin (locking=pessimistic, timeout=20000)
 end
 ```
 
-A probe slot is a leased key, not a counter. If a caller dies after claiming a slot, the key expires and the budget recovers.
+A probe slot is a leased key. It isn't a counter. If a caller dies after claiming a slot, the key expires and the budget recovers.
 
 ## Settle a Probe
 
@@ -214,7 +214,7 @@ end
 - Put the wrapped dependency call under a timeout shorter than the probe lease.
 - Keep observation retention long enough to hold the minimum sample count for low-volume scopes.
 
-The wrapper below saves the three scripts as `breaker/record.kahuna`, `breaker/admit.kahuna`, and `breaker/settle.kahuna`, admits each call, runs the dependency, and then records the outcome or settles the probe. A script cannot build a key name from an expression, so the client passes every key the script touches as a parameter, including a fresh UUID key for each observation and each probe claim. Both clients rerun a `MustRetry` answer a few times with the same parameters before they raise an error.
+Save the three scripts in a `breaker/` folder, with the file names that the wrapper below uses. The wrapper loads the scripts from these files. For each call, it admits the call and executes the dependency. It then records the outcome or settles the probe. A script can't build a key name from an expression. For this reason, the client passes all keys that the script touches as parameters, including a fresh UUID key for each observation and each probe claim. Both clients rerun a `MustRetry` answer a few times with the same parameters before they raise an error.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -367,7 +367,7 @@ A call admitted as `closed` records its outcome in the window. A call admitted a
 
 ## Tuning
 
-The scripts hard-code their thresholds so each one stays readable. The values keep the example quick to try; choose them for your dependency and traffic:
+The scripts hard-code their thresholds, and this makes each script easy to read. The values make the example quick to try. Choose values for your dependency and traffic.
 
 | Setting | Value | Script and expression |
 |---------|-------|-----------------------|
@@ -380,8 +380,8 @@ The scripts hard-code their thresholds so each one stays readable. The values ke
 | Successful probes to close | 2 | Settle: `successes >= 2` |
 | Transaction timeout | 20 s | All: `begin (locking=pessimistic, timeout=20000)` |
 
-To change a value at run time, pass it as a parameter and convert it with `to_int`, because parameters arrive as strings, for example `total >= to_int(@min_samples)`. The `begin` options are the exception: they must be literals. Keep the client's dependency timeout shorter than the probe lease, and keep observation retention long enough to collect the minimum sample count.
+To change a value at run time, pass it as a parameter and convert it with `to_int`. Parameters arrive as strings. An example is `total >= to_int(@min_samples)`. The `begin` options are the exception: they must be literals. Keep the client's dependency timeout shorter than the probe lease, and keep observation retention long enough to collect the minimum sample count.
 
 ## When Kahuna Is Unreachable
 
-Decide this explicitly in the client. A scope last seen as `open` or `half` should usually reject because nothing confirmed recovery. A scope last seen as `closed`, or never seen, is policy-dependent. Do not silently fall back to one local breaker per process because that recreates the failure mode this recipe avoids.
+Decide this explicitly in the client. A scope last seen as `open` or `half` should usually reject calls, because recovery isn't confirmed. A scope last seen as `closed`, or not seen yet, depends on your policy. Don't fall back silently to one local breaker per process. That would recreate the failure mode that this recipe avoids.

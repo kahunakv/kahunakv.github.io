@@ -1,7 +1,7 @@
 
 # Functions: String
 
-Kahuna provides string helpers for formatting, validation, and parsing inside scripts.
+Use these functions to build keys and parse values in Kahuna Script.
 
 | Function | Description | Example |
 |----------|-------------|---------|
@@ -15,23 +15,35 @@ Kahuna provides string helpers for formatting, validation, and parsing inside sc
 | `starts_with(str, prefix)` | Returns `true` when `str` starts with `prefix`. | `starts_with("orders/42", "orders/")` |
 | `ends_with(str, suffix)` | Returns `true` when `str` ends with `suffix`. | `ends_with("file.json", ".json")` |
 | `index_of(str, needle)` | Returns the first zero-based index of `needle`, or `-1`. | `index_of("a:b", ":")` returns `1` |
-| `split(str, separator)` | Returns an array of every part between separators. | `split("a:b:", ":")` returns `["a", "b", ""]` |
+| `split(str, separator)` | Returns an array of the parts between separators. | `split("a:b:", ":")` returns `["a", "b", ""]` |
 | `trim(str)` | Removes leading and trailing whitespace. | `trim(" hello ")` returns `"hello"` |
 | `to_json(value)` | Serializes a value to JSON. | `to_json([1, 2])` returns `"[1,2]"` |
 
-`to_json` accepts an integer, a float, a string, or an array. A boolean or `null` on its own is a script error (`to_json(true)` and `to_json(null)` fail), but inside an array they are written as JSON values. `to_json` writes each element of an array as its JSON value: numbers, strings, `true`, `false`, `null`, and nested arrays. For example, `to_json(["a", true, null, [1]])` returns `"[\"a\",true,null,[1]]"`. A byte value inside an array is written as a string, decoded as UTF-8.
+The result of `to_json` depends on the type of the value, and on whether the value is in an array.
 
-`len` and `length` accept only strings; for an array, use [`count`](/docs/scripts/functions/values-and-collections/). `concat` takes exactly two strings. Join more parts with nested calls, such as `concat(concat(a, ":"), b)`, and convert numbers first with [`to_str`](/docs/scripts/functions/type/). The `+` operator does not join strings.
+| Value | Passed directly | In an array |
+|-------|-----------------|-------------|
+| Integer or float | JSON number | JSON number |
+| String | JSON string | JSON string |
+| Array | JSON array | Nested JSON array |
+| Boolean or `null` | Script error | `true`, `false`, or `null` |
+| Byte value | Script error | JSON string, decoded as UTF-8 |
 
-String comparisons are ordinal and culture-invariant. Every argument to the string-specific functions must be a string.
+For example, `to_json(["a", true, null, [1]])` returns `"[\"a\",true,null,[1]]"`. However, `to_json(true)` and `to_json(null)` are script errors.
 
-Positions are zero-based. `substring` accepts a start equal to the string length and returns an empty string. Negative, fractional, or out-of-range positions are script errors.
+`len` and `length` work on strings only. For an array, use [`count`](/docs/scripts/functions/values-and-collections/). `concat` takes exactly two strings. To join more parts, nest the calls, as in `concat(concat(a, ":"), b)`. Convert numbers first with [`to_str`](/docs/scripts/functions/type/). The `+` operator doesn't join strings.
 
-`split` keeps empty parts so field positions stay stable:
+String comparisons are ordinal and culture-invariant. The arguments to the string-specific functions must be strings.
+
+Positions are zero-based. A `substring` start can be equal to the string length, and the result is an empty string. A position before the start or after the end of the string is a script error. Positions must also be whole numbers.
+
+`split` returns empty parts too. This means that the position of a field doesn't change when an earlier field is empty. In this example, `parts` is `["tenant", "", "orders", ""]`.
 
 ```kahuna
 let parts = split("tenant::orders:", ":")
 return count(parts)
 ```
+
+The script returns `4`.
 
 An empty separator is a script error.

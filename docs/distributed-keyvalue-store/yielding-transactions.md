@@ -1,23 +1,23 @@
 # Yielding Transactions
 
-A backfill or migration that rewrites many keys competes with your application's own writes. By default, when a running transaction has staged a write to a key (a [write intent](/docs/glossary/#write-intent)), other writers to that key are blocked until it commits, rolls back, or expires. Background work can then make user-facing writes fail.
+A backfill or migration that rewrites many keys competes with your application's own writes. By default, when a running transaction has staged a write to a key (a [write intent](/docs/glossary/#write-intent)), other writers to that key are blocked until it commits or rolls back, or until it expires. Background work can then make user-facing writes fail.
 
-A yielding transaction reverses that rule for point-key write intents: a normal foreground writer can take the key over, and the yielding transaction aborts instead, so you can retry it later. Use it for background maintenance that should never make foreground writes fail, such as bulk rewrites, backfills, migrations, and compaction-like sweeps.
+A yielding transaction reverses that rule for point-key write intents. A normal foreground writer can take the key over, and the yielding transaction aborts. You can then retry it later. Use it for background maintenance that must not make foreground writes fail, such as backfills and migrations.
 
 ## When to Use It
 
-Use yielding when the background job is optional or retryable:
+Use yielding when the background job is optional or retryable. These jobs are good candidates.
 
 - refreshing derived values
 - backfilling a new key format
 - compacting application records into a new shape
 - reprocessing a bounded batch that can be retried later
 
-Do not use yielding for user-visible workflows where the transaction must either commit the whole write set or report a conflict immediately. A yielding transaction is allowed to lose.
+Do not use yielding for user-visible workflows where the transaction must either commit the complete write set or report a conflict immediately. A yielding transaction is allowed to lose.
 
 ## .NET Example
 
-`ConflictPolicy = TransactionConflictPolicy.Yield` is available on interactive transaction sessions:
+`ConflictPolicy = TransactionConflictPolicy.Yield` is available on interactive transaction sessions.
 
 ```csharp
 using Kahuna.Client;
@@ -56,17 +56,17 @@ If a normal writer updates `profiles/user-42` while this maintenance transaction
 - `Normal` is the default conflict policy and preserves the existing transaction behavior.
 - `Yield` applies only to interactive transactions.
 - Kahuna Script transactions cannot set `Yield`.
-- Plain non-transactional writes and normal transactions can take over point-key intents owned by a yielding transaction.
+- Non-transactional writes and normal transactions can take over point-key intents owned by a yielding transaction.
 - Two yielding transactions do not take keys from each other. They conflict like two normal transactions.
-- A yielding transaction cannot acquire prefix locks or range locks, because yielding only applies to point-key intents.
+- A yielding transaction can't acquire prefix locks or range locks. Yielding applies only to point-key intents.
 
 ## Commit Safety
 
-A yielding transaction never commits a write to a key it already lost.
+A yielding transaction doesn't commit a write to a key that it already lost.
 
-Before finalization, Kahuna pins (claims for commit) the surviving intents owned by the yielding transaction. A key that was taken over fails that pin step and aborts the whole transaction. Once an intent is pinned, foreground writers stop taking it over and receive the normal bounded wait/retry behavior because the yielding transaction is already finalizing.
+Before finalization, Kahuna pins (claims for commit) the surviving intents owned by the yielding transaction. A key that was taken over fails that pin step and aborts the complete transaction. Once an intent is pinned, foreground writers stop taking it over and receive the normal bounded wait/retry behavior because the yielding transaction is already finalizing.
 
-This pin step runs before every finalize shape, including one-phase durable commit, two-phase durable commit, and the in-memory ephemeral path.
+This pin step happens before all finalize shapes: one-phase durable commit, two-phase durable commit, the in-memory ephemeral path.
 
 ## Starvation
 
@@ -82,4 +82,4 @@ Use transaction priority for admission order and yielding for conflict behavior.
 | `kahuna.transactions.yield_aborts` | Yielding transactions aborted after losing a key, tagged by where the loss was caught. |
 | `kahuna.transactions.pinned_waits` | Foreground requests told to wait because a yielding intent was already pinned for commit. |
 
-Debug logs also record each takeover with the key, the yielding owner, and the foreground requester.
+Debug logs also record each takeover. A log entry shows the key and the yielding owner, with the foreground requester.

@@ -189,13 +189,18 @@ def sentences(lines):
     return result
 
 
+# "Snapshot holds" and "history holds" are Kahuna features. In these terms, "holds" is a noun, not an action.
+FEATURE_NOUNS = re.compile(r"\b(snapshot|history) holds\b")
+
+
 def sentence_hits(tokens):
     """Return the group names that a sentence counts for, one entry for each use."""
     text = " ".join(tokens)
     words = sum(1 for t in tokens if t not in PUNCT)
     hits = []
+    matched = FEATURE_NOUNS.sub(r"\1 qqfeatureqq", text)
     for name, rx in GROUP_RX.items():
-        hits += [f"{name}:{m}" for m in rx.findall(text)]
+        hits += [f"{name}:{m}" for m in rx.findall(matched)]
     if words >= 6 and LIST3.search(text):
         hits.append("list")
     return hits, words, text

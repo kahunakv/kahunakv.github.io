@@ -3,34 +3,36 @@ import TabItem from '@theme/TabItem';
 
 # Rate Limiting
 
-Rate limiting protects shared resources by rejecting or delaying work once a caller crosses an allowed request budget. When many service instances enforce one limit, they must share the counter. Kahuna runs the read, check, and increment as one atomic script on the server, much like a Redis Lua script, instead of several client round-trips.
+Rate limiting protects shared resources. When a caller goes over an allowed request budget, the work is refused or delayed. When many service instances enforce one limit, they must share the counter. With Kahuna, the check and the increment are one atomic script on the server, much like a Redis Lua script. The client doesn't need several round trips.
 
-For the built-in limiters in the .NET and TypeScript clients, and their ASP.NET Core and Node.js middleware, see [Distributed Rate Limiting](/docs/distributed-rate-limiting/). They provide fixed windows, segmented sliding windows, token buckets, and lease-based concurrency limits.
+For the built-in limiters in the .NET and TypeScript clients, and their ASP.NET Core and Node.js middleware, see [Distributed Rate Limiting](/docs/distributed-rate-limiting/). The built-in limiters support more algorithms than this recipe, such as token buckets and concurrency limits.
 
 This recipe uses an **[ephemeral](/docs/glossary/#durability)** key because rate-limit counters are temporary state. The key expires automatically when the window ends.
 
-An ephemeral counter lives only in the memory of the [partition](/docs/glossary/#partition) leader. A Kahuna node restart, a leader change, or [memory eviction](/docs/architecture/keys-eviction/) drops it, and the window starts again from zero, so callers can briefly exceed the limit. That is acceptable for most throttling. When a reset could cause real harm, for example a cap on paid API calls or on password attempts, use persistent keys (`get` and `set` instead of `eget` and `eset`): the counter then survives restarts and leader changes, but every admitted request becomes a replicated [Raft](/docs/glossary/#raft) write, and the script no longer takes the single-key fast path. See [Durability Levels](/docs/architecture/durability-levels/).
+An ephemeral counter is stored only in the memory of the [partition](/docs/glossary/#partition) leader. A Kahuna node restart or a leader change drops it, and [memory eviction](/docs/architecture/keys-eviction/) can also drop it. The window then starts again from zero, and callers can briefly exceed the limit. This is acceptable for most throttling.
 
-The examples below match Kahuna's [single-key script fast path](/docs/scripts/single-key-fast-path/): one auto-commit script, one ephemeral key, no blocking statements. That keeps rate-limit checks atomic without paying the full multi-key transaction cost.
+When a reset could cause real harm, use persistent keys. Examples are a cap on paid API calls and a limit on password attempts. Change `eget` and `eset` to `get` and `set`. The counter then survives restarts and leader changes. However, each admitted request becomes a replicated [Raft](/docs/glossary/#raft) write, and the script no longer takes the single-key fast path. For more information, see [Durability Levels](/docs/architecture/durability-levels/).
+
+The examples below match Kahuna's [single-key script fast path](/docs/scripts/single-key-fast-path/). Each example is one auto-commit script that reads and writes one ephemeral key and doesn't use blocking statements. This means that rate-limit checks are atomic, at a lower cost than a multi-key transaction.
 
 ## Fixed Window Counter
 
-Use one key per subject and time window:
+Use one key for each subject and time window.
 
 ```text
 rate-limit/{scope}/{subject}/{window-start}
 ```
 
-Examples:
+These keys are for a login limit by IP address and an API limit by user.
 
 ```text
 rate-limit/login/203.0.113.10/1718391900
 rate-limit/api/user-42/1718391900
 ```
 
-This recipe derives window keys from the application clock. Clock skew between application instances can put their requests in different windows, so it is not an exact shared time boundary; the built-in .NET fixed-window limiter computes boundaries with the cluster's [hybrid logical clock](/docs/glossary/#hybrid-logical-clock-hlc) (`hlc()`) inside its decision script.
+This recipe derives window keys from the application clock. Clock skew between application instances can put their requests in different windows. This means that the window boundary isn't exact across instances. The built-in .NET fixed-window limiter computes boundaries in its decision script, with the [hybrid logical clock](/docs/glossary/#hybrid-logical-clock-hlc) of the cluster (`hlc()`).
 
-The script below creates the counter if it does not exist, increments it if it does, and rejects the request once the limit has been reached. Pass `@expires_ms` as the remaining time in the current window, optionally with a small grace period. Do not pass the full window length on every request, because that turns the counter into a sliding-expiration counter.
+The script below creates the counter if it doesn't exist and increments it if it exists. When the count reaches the limit, the script returns `0`, and the request is refused. Pass `@expires_ms` as the remaining time in the current window, optionally with a small grace period. Don't pass the full window length with each request. That would turn the counter into a sliding-expiration counter.
 
 ```kahuna
 let current = eget @counter_key
@@ -50,9 +52,9 @@ eset @counter_key count + 1 ex to_int(@expires_ms)
 return 1
 ```
 
-Script parameters arrive as strings, so the script converts them with `to_int` before it compares or passes them to `ex`.
+Script parameters arrive as strings. The script converts them with `to_int` before it compares them or passes them to `ex`.
 
-Run it from a client with parameters:
+Run the script from a client with parameters.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -138,7 +140,7 @@ const allowed = firstValue ? new TextDecoder().decode(firstValue) === "1" : fals
 
 ## Sliding Expiration Counter
 
-For a simpler throttle, keep one counter per subject and refresh the expiration on every accepted request. Here `@ttl_ms` is intentionally the full TTL on every accepted request.
+For a simpler throttle, keep one counter for each subject. Each accepted request sets the expiration to the full TTL in `@ttl_ms`.
 
 ```kahuna
 let current = eget @counter_key
@@ -158,12 +160,12 @@ eset @counter_key count + 1 ex to_int(@ttl_ms)
 return 1
 ```
 
-This is stricter than a fixed window when a caller sends requests continuously because the key keeps extending while the caller remains active.
+When a caller sends requests continuously, this counter is stricter than a fixed window. The expiration of the key moves forward while the caller is active.
 
 ## Operational Notes
 
 - Use ephemeral durability for short-lived counters.
 - Keep the script small. Rate limiting sits on a hot path.
 - Use a bucketed key format if you need to inspect counters with `eget by bucket`.
-- Use persistent durability only when the limit must survive Kahuna node restarts and leader changes.
+- Use persistent durability if the limit must survive Kahuna node restarts and leader changes.
 - For very high-cardinality traffic, choose a TTL that is short enough to avoid unbounded memory growth.

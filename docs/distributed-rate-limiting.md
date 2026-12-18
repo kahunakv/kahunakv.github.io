@@ -3,9 +3,9 @@ import TabItem from '@theme/TabItem';
 
 # Distributed Rate Limiting
 
-A rate limiter rejects or delays work once a caller exceeds an allowed budget, such as 100 requests per minute per user or 20 outbound emails per 10 seconds. It protects your services, downstream APIs, and paid quotas from overload and abuse.
+With a rate limiter, work is refused or delayed when a caller goes over an allowed budget. An example is 100 requests per minute for each user. A rate limiter protects your services and paid quotas from overload and abuse.
 
-.NET already includes rate limiters in `System.Threading.RateLimiting`, and the ASP.NET Core rate-limiting middleware builds on them, but they count in the memory of one process. When your application runs as several replicas behind a load balancer, each replica enforces its own copy of the limit:
+.NET already includes rate limiters in `System.Threading.RateLimiting`, and the ASP.NET Core rate-limiting middleware builds on them. However, they count in the memory of one process. When your application has several replicas behind a load balancer, each replica enforces a separate copy of the limit.
 
 ```text
 Limit: 100 requests/minute per user
@@ -14,17 +14,17 @@ In-memory limiter, 5 replicas:   each replica allows 100  ->  the user gets up t
 Kahuna limiter, 5 replicas:      all replicas share 100   ->  the user gets 100
 ```
 
-The effective limit also changes every time the application scales up or down. A common fix is a shared counter in Redis, updated with `INCR` or a Lua script. Kahuna's limiters take the same approach: they keep the budget in one shared key, so every replica draws from the same counter and the limit holds regardless of the replica count.
+The effective limit also changes when the application scales up or down. A common fix is a shared counter in Redis, updated with `INCR` or a Lua script. Kahuna's limiters use the same approach. The budget is stored in one shared key. This means that all replicas draw from the same counter, and the limit is the same for any replica count.
 
-**Use them when** a limit must hold across all instances of an application: per-user or per-tenant API quotas, calls to a third-party API with a hard quota, or a cap on concurrent jobs across a worker fleet. **Keep the in-memory limiters when** a per-instance limit is acceptable, because each Kahuna admission decision costs a network round trip to the cluster.
+**Use them when** a limit must apply across all instances of an application. Examples are per-tenant API quotas and a cap on concurrent jobs across a worker fleet. **Keep the in-memory limiters when** a per-instance limit is acceptable. Each Kahuna admission decision costs a network round trip to the cluster.
 
-The .NET client provides four limiters that implement the standard `System.Threading.RateLimiting.RateLimiter` API, so they work with the ASP.NET Core rate-limiting middleware and with code that already uses that API. The TypeScript client (`kahuna-client`) provides the same four limiters (`KahunaFixedWindowRateLimiter`, `KahunaSlidingWindowRateLimiter`, `KahunaTokenBucketRateLimiter`, and `KahunaConcurrencyLimiter`), plus `KahunaPartitionedRateLimiter`, `rateLimitKeyFor`, and Express, Connect, and `node:http` middleware in `kahuna-client/middleware`. For custom algorithms built with scripts, see the [Rate Limiting recipe](/docs/recipes/rate-limiting/).
+The .NET client provides four limiters that implement the standard `System.Threading.RateLimiting.RateLimiter` API. This means that they work with the ASP.NET Core rate-limiting middleware and with code that already uses that API. The TypeScript client (`kahuna-client`) provides the same four limiters, with `KahunaPartitionedRateLimiter` and `rateLimitKeyFor`. Its `kahuna-client/middleware` entry point has HTTP middleware. For custom algorithms built with scripts, see the [Rate Limiting recipe](/docs/recipes/rate-limiting/).
 
-Use the same limiter type, [durability](/docs/glossary/#durability), and settings on every replica sharing a key. Settings are copied when a limiter is constructed; changing the options object afterward has no effect. Reserve separate keys for unrelated policies. Each caller interprets the state with its own configuration, so changing limits or sharing a key between algorithms is not a coordinated migration.
+Replicas that share a key should use the same limiter type and settings, including the same [durability](/docs/glossary/#durability). Settings are copied when a limiter is constructed. A later change to the options object doesn't change the limiter. Reserve separate keys for unrelated policies. Each caller interprets the state with its configuration. This means that a change of limits, or a key shared between algorithms, isn't a coordinated migration.
 
 ## Packages
 
-The APIs below target .NET 10 and require Kahuna 1.10.11 or later:
+The APIs below target .NET 10 and require Kahuna 1.10.11 or later.
 
 ```bash
 dotnet add package Kahuna.Client
@@ -38,9 +38,9 @@ In TypeScript, `npm install kahuna-client` provides the limiters; the HTTP middl
 
 ## Choosing an Algorithm
 
-Each limiter keeps its state in Kahuna under the `Key` you configure. Every admission decision runs one short [Kahuna Script](/docs/scripts/) on the server that reads the state, decides, and writes the state back as a single transaction. A separate read followed by a write would let two replicas see the same count and both be admitted. Window and token-bucket scripts read the time from `hlc()`, the cluster's [hybrid logical clock](/docs/glossary/#hybrid-logical-clock-hlc), instead of the application's wall clock.
+Each limiter stores its state in Kahuna under the `Key` that you configure. For each admission decision, the server executes one short [Kahuna Script](/docs/scripts/). The script reads the state and writes it back in a single transaction. A separate read followed by a write would let two replicas see the same count, and both replicas would be admitted. Window and token-bucket scripts read the time from `hlc()`, the cluster's [hybrid logical clock](/docs/glossary/#hybrid-logical-clock-hlc). They don't use the wall clock of the application.
 
-In the diagram, two replicas share one token-bucket key with one permit left. Their admission scripts take effect one at a time, so only the first is admitted:
+In the diagram, two replicas share one token-bucket key with one permit left. Their admission scripts take effect one at a time. This means that only the first replica is admitted.
 
 ```mermaid
 sequenceDiagram
@@ -57,15 +57,15 @@ sequenceDiagram
 | Class | State and admission rule |
 |---|---|
 | `KahunaFixedWindowRateLimiter` | One counter with windows aligned to `hlc()`'s physical milliseconds. Each window admits up to `PermitLimit` permits. Requests on opposite sides of a boundary can spend two windows' budgets close together. |
-| `KahunaSlidingWindowRateLimiter` | One value containing segment counters. Permits are reclaimed when their segment leaves the window. This is a segmented approximation, not an exact rolling timestamp log. |
-| `KahunaTokenBucketRateLimiter` | One value containing tokens and last replenishment time. A missing bucket starts at `TokenLimit`; requests add `TokensPerPeriod` for each elapsed whole `ReplenishmentPeriod`, capped at the limit. No refill timer is required. |
+| `KahunaSlidingWindowRateLimiter` | One value containing segment counters. Permits are reclaimed when their segment leaves the window. This is a segmented approximation. It isn't an exact rolling timestamp log. |
+| `KahunaTokenBucketRateLimiter` | One value containing tokens and last replenishment time. A missing bucket starts at `TokenLimit`; requests add `TokensPerPeriod` for each full `ReplenishmentPeriod` that elapsed, capped at the limit. No refill timer is required. |
 | `KahunaConcurrencyLimiter` | One expiring key per acquired lease directly under `<Key>/`. Admission sums live lease permits and creates a new lease if capacity remains. |
 
-Time and window boundaries:
+Time and window boundaries have these limits.
 
-- `hlc()` returns the physical (millisecond) component of the HLC on the coordinating node. It is not a monotonic elapsed-time timer, so clock advances can move window and refill boundaries.
-- Fixed-window and replenishment durations are truncated to whole milliseconds.
-- The sliding-window segment length is `floor(Window.TotalMilliseconds / SegmentsPerWindow)`, so the effective window can be shorter than configured.
+- `hlc()` returns the physical (millisecond) component of the HLC on the coordinating node. It isn't a monotonic elapsed-time timer. This means that clock advances can move window and refill boundaries.
+- Fixed-window and replenishment durations are truncated to milliseconds.
+- The sliding-window segment length is `floor(Window.TotalMilliseconds / SegmentsPerWindow)`. This means that the effective window can be shorter than configured.
 - A sliding window can return a segment's permits up to one segment early, before each individual request in it is a full window old.
 
 ## Direct Client Use
@@ -127,9 +127,9 @@ if (lease.acquired) {
 </TabItem>
 </Tabs>
 
-Both limiters run the same scripts against the same key, so a .NET replica and a TypeScript replica configured like this spend one shared budget. Pass a `CancellationToken` (.NET) or `{ signal }` (TypeScript) to bound the wait when a queue is enabled.
+Both limiters execute the same scripts on the same key. This means that a .NET replica and a TypeScript replica configured like this spend one shared budget. Pass a `CancellationToken` (.NET) or `{ signal }` (TypeScript) to bound the wait when a queue is enabled.
 
-Use `AcquireAsync`: synchronous `AttemptAcquire` always refuses because it cannot perform the required network I/O. Permit counts may range from zero to the configured limit; an oversized request throws. An asynchronous zero-permit request checks whether at least one permit is available without consuming it. It does not reserve capacity for a later call.
+Use `AcquireAsync`. Synchronous `AttemptAcquire` can't do the required network I/O, and it always returns a refused lease. Permit counts may range from zero to the configured limit; an oversized request throws. An asynchronous zero-permit request checks whether at least one permit is available, but it doesn't consume a permit. It does not reserve capacity for a later call.
 
 Disposing a window or token-bucket lease does not refund consumed permits. A concurrency lease starts background release when disposed; keep it alive for the duration of the work.
 
@@ -220,13 +220,20 @@ app.listen(3000);
 </TabItem>
 </Tabs>
 
-In ASP.NET Core, the four extensions are `AddKahunaFixedWindowLimiter`, `AddKahunaSlidingWindowLimiter`, `AddKahunaTokenBucketLimiter`, and `AddKahunaConcurrencyLimiter`. Each accepts a policy name and configuration callback, optionally a `Func<HttpContext, string>` partition selector, and optionally an explicit client as the last argument. Otherwise the client comes from request services. The middleware follows its initial synchronous refusal with asynchronous acquisition. For identity-based partition selectors, configure authentication and place its middleware before `UseRateLimiter`.
+ASP.NET Core has four extensions.
 
-In TypeScript, `kahunaRateLimit` from `kahuna-client/middleware` works with Express, Connect, and `node:http`. For a handler that takes a `Request` and returns a `Response` (Hono, Bun, Deno, route handlers), wrap it with `withKahunaRateLimit`. A refused request gets status 429 and a `Retry-After` header in whole seconds when the cluster can tell when the budget frees up; `rejectionStatusCode` and `onRejected` change the answer. Invalid settings throw when the middleware is built. Close each policy when the application stops: `await api.policy.close()`.
+- `AddKahunaFixedWindowLimiter`
+- `AddKahunaSlidingWindowLimiter`
+- `AddKahunaTokenBucketLimiter`
+- `AddKahunaConcurrencyLimiter`
 
-Without a partition selector (`partitionBy` in TypeScript), the default state key is `rate-limit/<policy>`. With one, it is `rate-limit/<policy>/<partition>`; an empty partition string uses the policy key. Both clients name the same keys, so a .NET replica and a TypeScript replica with the same policy name and settings share one budget, provided their partition selectors return the same string for the same caller. In .NET the callback receives this default in `o.Key` and can replace it; in TypeScript, set `keyPrefix` or pass a settings function. The callback runs once at registration to validate settings and again when each partition limiter is created. Partition strings are concatenated directly into stored keys; hash sensitive identifiers and choose names that avoid collisions.
+Each extension takes a policy name and a configuration callback. It can also take a `Func<HttpContext, string>` partition selector and, as the last argument, an explicit client. Otherwise, the client comes from request services. The middleware follows its initial synchronous refusal with asynchronous acquisition. For identity-based partition selectors, configure authentication and place its middleware before `UseRateLimiter`.
 
-Outside middleware, build partitioned limiters with `KahunaRateLimitPartition.GetFixedWindowLimiter`, `GetSlidingWindowLimiter`, `GetTokenBucketLimiter`, or `GetConcurrencyLimiter` in .NET, or with `KahunaPartitionedRateLimiter` and `rateLimitKeyFor` in TypeScript:
+In TypeScript, `kahunaRateLimit` from `kahuna-client/middleware` works with Express, Connect, and `node:http`. For a handler that takes a `Request` and returns a `Response` (Hono, Bun, Deno, route handlers), wrap it with `withKahunaRateLimit`. A refused request gets status 429. When the cluster can tell when the budget frees up, the response also has a `Retry-After` header in seconds. You can change the response with `rejectionStatusCode` and `onRejected`. Invalid settings throw when the middleware is built. Close each policy when the application stops: `await api.policy.close()`.
+
+If you don't set a partition selector (`partitionBy` in TypeScript), the default state key is `rate-limit/<policy>`. With one, it is `rate-limit/<policy>/<partition>`; an empty partition string uses the policy key. Both clients name the same keys. This means that a .NET replica and a TypeScript replica with the same policy name and settings share one budget. Their partition selectors must return the same string for the same caller. In .NET the callback receives this default in `o.Key` and can replace it; in TypeScript, set `keyPrefix` or pass a settings function. The callback executes once at registration to validate settings. It executes again when each partition limiter is created. Partition strings are concatenated directly into stored keys; hash sensitive identifiers and choose names that avoid collisions.
+
+Outside middleware, build partitioned limiters with the `KahunaRateLimitPartition` methods in .NET, such as `GetFixedWindowLimiter`. In TypeScript, use `KahunaPartitionedRateLimiter` and `rateLimitKeyFor`.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -274,53 +281,53 @@ Disposal of an idle partition does not delete its budget state. A later limiter 
 |---|---|---|
 | `Key` | empty; required | Shared state key or concurrency bucket. |
 | `Durability` | `Ephemeral` | Memory state; lost state resets counters or releases concurrency capacity. `Persistent` uses persistent script commands and durable transaction finalization. |
-| `QueueLimit` | `0` | Maximum **permits**, not requests, waiting in this process. Zero refuses without queueing. |
+| `QueueLimit` | `0` | Maximum number of **permits** (not requests) waiting in this process. With `0`, a request that can't be admitted fails at once. |
 | `QueueProcessingOrder` | `OldestFirst` | Local queue order. `NewestFirst` can refuse oldest waiters to make room. |
 | `FailureMode` | `Throw` | Behavior when a decision cannot be obtained: propagate, admit (`Allow`), or refuse (`Deny`). |
 | `MaxRetries` | `8` | Additional attempts for `Aborted` or `MustRetry`, with randomized bounded backoff. Other failures are not retried by the limiter. |
 
-The TypeScript limiters take the same options in camelCase (`key`, `durability`, `queueLimit`, `queueProcessingOrder`, `failureMode`, `maxRetries`) with the same defaults and the same retry rule. Durations are milliseconds: `windowMs`, `replenishmentPeriodMs`, `leaseDurationMs`, and `queuePollIntervalMs`.
+The TypeScript limiters take the same options in camelCase (`key`, `durability`, `queueLimit`, `queueProcessingOrder`, `failureMode`, `maxRetries`) with the same defaults and the same retry rule. Duration options are in milliseconds and end in `Ms`, for example `windowMs` and `leaseDurationMs`.
 
-Required settings per algorithm:
+Each algorithm has required settings.
 
 - **Fixed and sliding windows:** a positive `PermitLimit` and window.
 - **Sliding windows** also need `SegmentsPerWindow` between 1 and 1000, and at least one millisecond per segment.
 - **Token buckets:** positive `TokenLimit` and `TokensPerPeriod`, and a replenishment period of at least one millisecond.
 - **Concurrency:** a positive `PermitLimit`, a `LeaseDuration` of at least 30 ms (default 30 seconds), and a `QueuePollInterval` of at least 1 ms (default 50 ms).
 
-Queues and fairness are local, even though the budget is shared:
+Queues and fairness are local, even though the budget is shared.
 
-- Window and bucket refusals normally carry `RetryAfter`. It is a computed wait, not a reservation or a guarantee of admission. Concurrency refusals have no retry time.
-- Queued requests retry after the `RetryAfter` delay, or poll every 50 ms when there is none. The concurrency limiter polls at its configured `QueuePollInterval`.
+- Window and bucket refusals normally carry `RetryAfter`. It is a computed wait. It doesn't reserve capacity or guarantee admission. Concurrency refusals don't have a retry time.
+- Queued requests retry after the `RetryAfter` delay. If there isn't a delay, they poll at 50 ms intervals. The concurrency limiter polls at its configured `QueuePollInterval`.
 - A local concurrency release wakes the queue after its release attempt completes.
-- Cancellation removes a waiting request. With a queue enabled, `Deny` can keep a caller waiting through cluster failures; use cancellation to bound the wait.
+- Cancellation removes a waiting request. With a queue enabled, `Deny` can keep a caller waiting through cluster failures. Use cancellation to bound the wait.
 
-`GetStatistics()` reports this limiter's successful/failed lease counts and local queued permit count. Available permits reflect its last observation, potentially already spent by another replica; these are not cluster-wide authoritative statistics.
+`GetStatistics()` returns the successful and failed lease counts of this limiter, with its local queued permit count. Available permits show its last observation, and another replica may already have spent them. These statistics aren't authoritative for the cluster.
 
 ## Guarantees and Failure Limits
 
-Each decision is a transaction, so when callers compete for the same budget, Kahuna's transaction conflict handling makes their admissions take effect one at a time. This does not make a request and its external work one transaction, or provide exactly-once admission across a lost response. Do not assume a transport failure means no state was consumed. See [transaction outcome handling](/docs/architecture/distributed-transactions/).
+Each decision is a transaction. When callers compete for the same budget, Kahuna's transaction conflict handling makes their admissions take effect one at a time. However, a request and its external work don't become one transaction. Also, admission isn't exactly-once across a lost response. A transport failure doesn't mean that no state was consumed. For more information, see [transaction outcome handling](/docs/architecture/distributed-transactions/).
 
-`FailureMode.Allow` grants a lease without recording a cluster permit when acquisition fails, so it deliberately stops enforcing the limit. `Deny` refuses instead; `Throw` exposes the error. Caller cancellation remains cancellation under all three modes.
+When acquisition fails, `FailureMode.Allow` grants a lease but doesn't record a cluster permit. This means that it deliberately stops enforcing the limit. With `Deny`, the request is refused. With `Throw`, the error is propagated. Caller cancellation remains cancellation under all three modes.
 
-Choose durability by what a reset costs you, because the two levels differ in both price and failure behavior:
+Choose durability by the cost of a reset. The two levels differ in both price and failure behavior.
 
-- **Ephemeral** (the default) keeps the state only in the memory of the [partition](/docs/glossary/#partition) leader. An admission costs no replication, but a node restart, a leader change, or eviction loses the state: window and bucket budgets start over, and held concurrency permits are freed.
-- **Persistent** turns every granted admission into a replicated write. The script's write commits only after a [quorum](/docs/glossary/#quorum) of the partition's replicas accepts it, so each admission pays [Raft](/docs/glossary/#raft) replication latency. A refusal writes nothing.
+- **Ephemeral** (the default) state is stored only in the memory of the [partition](/docs/glossary/#partition) leader. An admission doesn't need replication. However, a node restart or a leader change loses the state, and eviction can also lose it. Window and bucket budgets then start over, and held concurrency permits are freed.
+- **Persistent** turns each granted admission into a replicated write. The script's write commits only after a [quorum](/docs/glossary/#quorum) of the partition's replicas stores it. This means that each admission pays [Raft](/docs/glossary/#raft) replication latency. A refusal doesn't write anything.
 
-See [Durability Levels](/docs/architecture/durability-levels/) for the general trade-off.
+For the general trade-off, see [Durability Levels](/docs/architecture/durability-levels/).
 
-Persistent state is replicated and stored on disk, so it survives restarts and failover, but persistence does not eliminate clock effects, TTL expiry, uncertain responses, or lease renewal failures. Fixed-window and token-bucket ephemeral scripts can use the [single-key fast path](/docs/scripts/single-key-fast-path/). Sliding-window scripts and concurrency bucket scans use the general transaction path.
+Persistent state is replicated and stored on disk. This means that it survives restarts and failover. However, persistence doesn't remove clock effects or TTL expiry. It also doesn't remove uncertain responses or lease renewal failures. Fixed-window and token-bucket ephemeral scripts can use the [single-key fast path](/docs/scripts/single-key-fast-path/). Sliding-window scripts and concurrency bucket scans use the general transaction path.
 
-Concurrency leases renew about every `LeaseDuration / 3` with a conditional write that only updates an existing key, so an expired lease is not recreated.
+Concurrency leases renew at intervals of about `LeaseDuration / 3`. The renewal is a conditional write that updates only an existing key. This means that an expired lease isn't recreated.
 
 - When a renewal returns `NotSet`, the limiter removes its local held-lease entry and wakes its queue. A network failure alone leaves the lease eligible for another renewal round.
-- Renewal is best-effort. If the key expires while its holder is still working, another caller can acquire that capacity. The returned lease does not signal the loss or cancel the work.
-- The limiter bounds the number of live permit keys, not the number of operations still running after a pause or a lost connection. No [fencing token](/docs/glossary/#fencing-token) protects the external work.
+- Renewal is best-effort. If the key expires while its holder works, another caller can acquire that capacity. The returned lease does not signal the loss or cancel the work.
+- The limiter bounds the number of live permit keys. It doesn't bound the number of operations that continue after a pause or a lost connection. No [fencing token](/docs/glossary/#fencing-token) protects the external work.
 
-Releasing and disposing:
+### Release and Disposal
 
-- Lease disposal deletes the key in the background. If the delete fails, the key expires on its own.
-- Limiter disposal stops renewal and refuses queued waiters. It does not immediately delete outstanding leases.
-- Async limiter disposal waits for release tasks that are already pending, so dispose held leases before the limiter when prompt release matters.
-- Do not store unrelated keys directly under a concurrency limiter's bucket: its admission script reads every live value there as a permit count.
+- Lease disposal deletes the key in the background. If the delete fails, the key expires when its lease ends.
+- Limiter disposal stops renewal, and queued waiters are refused. It doesn't delete outstanding leases at once.
+- Async limiter disposal waits for release tasks that are already pending. When prompt release matters, dispose held leases before the limiter.
+- Don't store unrelated keys directly under the bucket of a concurrency limiter. Its admission script reads all live values there as permit counts.

@@ -37,9 +37,9 @@ const advantageCards = [
     icon: 'shield',
     title: 'Built for 24/7 applications',
     description:
-      'Replicate persistent state through Raft and recover automatically from a leader failure. A three-replica partition can tolerate one failed replica and resume work after election while a majority remains available.',
-    link: '/docs/architecture/raft',
-    linkLabel: 'Explore failure recovery →',
+      'Raft replicates persistent state. A three-replica partition can lose one replica and resume work after a leader election. We use deterministic simulation testing (DST) to check how real Kahuna nodes recover from precisely timed crashes and lost replies.',
+    link: '/docs/why-kahuna/#deterministic-simulation-testing',
+    linkLabel: 'See how Kahuna tests recovery →',
   },
   {
     icon: 'layers',

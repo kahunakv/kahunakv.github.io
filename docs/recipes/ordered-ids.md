@@ -3,9 +3,9 @@ import TabItem from '@theme/TabItem';
 
 # Ordered IDs
 
-A database identity column gives each new row the next number, but only inside one database, and a retried insert can take a second number for the same record. Use Kahuna sequences when several services need to allocate unique, ordered values from one shared counter. An [idempotency key](/docs/glossary/#idempotency-key) makes a retried request return the value it already received.
+A database identity column gives each new row the next number, but only in one database. A retried insert can also take a second number for the same record. Use Kahuna sequences when several services need to allocate unique, ordered values from one shared counter. An [idempotency key](/docs/glossary/#idempotency-key) makes a retried request return the value it already received.
 
-Good fits include:
+These uses are good fits.
 
 - invoice numbers
 - ticket numbers
@@ -64,11 +64,11 @@ const invoiceNumber = await client.nextSequenceValue("invoices", {
 </TabItem>
 </Tabs>
 
-Use an idempotency key when the caller may retry after a timeout. The same request can be retried without accidentally consuming another value.
+Use an idempotency key when the caller may retry after a timeout. The same request can be retried, and it doesn't consume another value.
 
 ## Reserve a Range
 
-For batch work, reserve several values in one call:
+For batch work, reserve several values in one call.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -104,13 +104,13 @@ Range reservation reduces coordination overhead when a worker needs many IDs.
 
 ## Gaps in the Numbering
 
-Values are unique and increasing, but not gap-free. By default a node reserves a block of values and serves it from memory; when the node restarts, evicts the sequence, or loses ownership of it, the unused rest of the block is skipped. A value that a caller allocates and never uses is also a gap.
+Values are unique and increasing, but they can have gaps. By default, a node reserves a block of values and serves it from memory. If the node restarts or evicts the sequence, the unused rest of the block is skipped. This also happens when the node loses ownership of the sequence. A value that a caller allocates and doesn't use is also a gap.
 
-If invoice numbers or similar must not skip values, reduce the gaps:
+If invoice numbers or similar must not skip values, use these practices to reduce the gaps.
 
-- Create the sequence with a `blockSize` of `1`, so no reserved block is abandoned. Each value then costs one replicated commit.
-- Send an [idempotency key](/docs/distributed-sequencer/idempotency/) with every allocation, so a retry does not take a second number.
-- Store each number with the record that used it, so you can account for any number that was skipped, for example after a caller crashed between allocating and saving.
+- Create the sequence with a `blockSize` of `1`. No reserved block is then abandoned, but each value costs one replicated commit.
+- Send an [idempotency key](/docs/distributed-sequencer/idempotency/) with each allocation. A retry then doesn't take a second number.
+- Store each number with the record that used it. You can then account for a skipped number, for example after a caller crashed between allocating and saving.
 
 See [Gaps](/docs/distributed-sequencer/idempotency/#gaps) for the full list of causes.
 

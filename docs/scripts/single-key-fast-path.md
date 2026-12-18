@@ -1,20 +1,23 @@
 # Single-Key Script Fast Path
 
-Counters, flags, rate limiters, and temporary coordination state usually come down to the same short script: read one [ephemeral](/docs/glossary/#durability) key, decide, and write it back, the kind of job you might give a Redis Lua script. Kahuna recognizes this shape automatically and runs it with fewer internal steps than a general transaction. You write the script as usual, without enabling anything.
+Many counters and rate limiters use the same short script. The script reads one [ephemeral](/docs/glossary/#durability) key, makes a decision, and writes the key back, like a typical Redis Lua script. Kahuna detects this shape and executes it with fewer internal steps than a general transaction. You write the script as usual, without enabling anything.
 
-The optimization changes cost, not behavior. The same script result, lock behavior, rollback behavior, and key state are preserved.
+The optimization changes only the cost. The script result and the final key state are the same, and locks and rollbacks behave the same way.
 
 ## When It Applies
 
-Inside a node, each key is owned by an [actor](/docs/glossary/#actor), a worker that processes one message at a time. A *turn* is one uninterrupted step of that actor. A script can run entirely inside one actor turn when it:
+In a node, an [actor](/docs/glossary/#actor) owns each key. An actor is a worker that processes one message at a time. A *turn* is one uninterrupted step of that actor. A script can execute in one actor turn if it meets all the conditions in the fast path column. Otherwise, Kahuna uses the general transaction path.
 
-- Uses ephemeral key/value commands: `eget`, `eset`, `eexists`, `edelete`, or `eextend`
-- Touches exactly one key after parameter resolution
-- Runs as an auto-commit script, without explicit `begin` options
-- Uses statements such as `let`, `if`, `switch`, `return`, and `throw`
-- Runs on the node that currently leads that key's [partition](/docs/glossary/#partition)
+| Condition | Fast path | General path |
+|-----------|-----------|--------------|
+| Commands | Ephemeral key/value commands: `eget`, `eset`, `eexists`, `edelete`, `eextend` | Persistent key commands |
+| Keys, after parameter resolution | Exactly one key | More than one key |
+| Transaction form | Auto-commit script | `begin ... commit`, or any `begin` option |
+| Statements | Simple statements such as `let`, `if`, `switch`, `return`, `throw` | `sleep`, `for`, bucket reads, prefix scans, batched writes |
+| Key space | Default key space | Range-routed [key space](/docs/glossary/#key-space-and-key-range-routing) |
+| Node | The node that currently leads the key's [partition](/docs/glossary/#partition) | Another node |
 
-Example:
+This rate-limit script meets all the conditions.
 
 ```kahuna
 let current = eget @counter_key
@@ -34,24 +37,23 @@ eset @counter_key count + 1 ex to_int(@expires_ms)
 return 1
 ```
 
-This kind of script normally needs several internal actor messages: acquire the key lock, read, write, prepare, check range locks, commit, and release. On the fast path, the owning actor performs the same steps directly in one turn.
+On the general path, this kind of script needs a separate actor message for each step.
 
-## When It Falls Back
+1. Acquire the key lock.
+2. Read the key.
+3. Write the key.
+4. Prepare the transaction.
+5. Check range locks. This step confirms that no transaction has a range lock that covers the key.
+6. Commit the transaction.
+7. Release the key lock.
 
-Kahuna uses the general transaction path when the script:
+On the fast path, the owning actor does the same steps directly in one turn.
 
-- Touches persistent keys
-- Touches more than one key
-- Uses `begin ... commit` or any `begin` option
-- Uses `sleep`, `for`, bucket reads, prefix scans, or batched writes
-- Uses a range-routed [key space](/docs/glossary/#key-space-and-key-range-routing)
-- Is routed to a node that does not lead the key's partition
-
-If Kahuna initially guesses that a script is eligible but later sees a different key or unsupported statement, it discards the in-turn attempt and reruns the script on the general path. Nothing from the abandoned attempt becomes visible.
+If Kahuna first guesses that a script is eligible but then sees a different key or an unsupported statement, it discards the in-turn attempt. It then executes the script again on the general path. Changes from the abandoned attempt aren't visible.
 
 ## Configuration
 
-Both optimizations are enabled by default:
+Both optimizations are enabled by default.
 
 | Surface | Default | Disable |
 |---------|---------|---------|
@@ -60,22 +62,30 @@ Both optimizations are enabled by default:
 | Embedded script actor turns | enabled | `ScriptActorTurns = false` |
 | Embedded fused ephemeral finalize | enabled | `FusedEphemeralFinalize = false` |
 
-`ScriptActorTurns` controls the full one-key script turn. `FusedEphemeralFinalize` is a smaller optimization that finalizes a transaction whose whole write set is one ephemeral key in one actor turn instead of separate prepare, range-lock probe (a check that no transaction holds a range lock covering the key), and commit messages. It can also help interactive transactions.
+`ScriptActorTurns` controls the full one-key script turn. `FusedEphemeralFinalize` is a smaller optimization for a transaction that writes one ephemeral key. It does the prepare, range-lock check, and commit steps in one actor turn. It can also help interactive transactions.
 
 ## Metrics
 
-The `Kahuna` meter publishes:
+The `Kahuna` meter publishes these metrics.
 
 | Metric | Meaning |
 |--------|---------|
-| `kahuna.transactions.script_actor_turns` | Scripts that ran start to finish inside one actor turn. |
-| `kahuna.transactions.script_actor_turn_escapes` | Scripts that left the fast path and reran on the general path. |
+| `kahuna.transactions.script_actor_turns` | Scripts that executed from start to finish in one actor turn. |
+| `kahuna.transactions.script_actor_turn_escapes` | Scripts that left the fast path and executed again on the general path. |
 | `kahuna.transactions.fused_ephemeral_finalizes` | Single-ephemeral-key transactions finalized in one actor turn. |
 
-A sustained `script_actor_turn_escapes` rate usually means scripts look eligible at parse time but resolve to a different key shape at runtime.
+A sustained `script_actor_turn_escapes` rate usually means that scripts look eligible at parse time but resolve to a different key shape at runtime.
 
 ## Measured Example
 
-On one local 8-core Apple Silicon machine, with Kahuna server and `kahuna-bench` on the same host, memory storage, memory WAL, cleartext gRPC, request frames enabled, and concurrency 64, the fixed-window rate-limit script reached 194k-203k requests per second with p50 around 284-289 us and p99 around 0.6-0.8 ms.
+In one local test, the fixed-window rate-limit script reached 194k-203k requests per second. The p50 latency was about 284-289 us, and the p99 latency was about 0.6-0.8 ms.
 
-The same machine measured a Valkey Lua `EVAL` counter at 169k requests per second. Treat this as a concrete local comparison, not as a substitute for benchmarking your own deployment.
+| Setting | Value |
+|---------|-------|
+| Machine | One 8-core Apple Silicon machine |
+| Processes | Kahuna server and `kahuna-bench` on the same host |
+| Storage and WAL | Memory |
+| Transport | Cleartext gRPC, with request frames enabled |
+| Concurrency | 64 |
+
+On the same machine, a Valkey Lua `EVAL` counter reached 169k requests per second. This is a local comparison. You should benchmark your own deployment.

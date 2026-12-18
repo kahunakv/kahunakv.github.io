@@ -1,6 +1,15 @@
 # TypeScript Client
 
-The TypeScript client (`kahuna-client`) gives Node.js applications the same building blocks as the [.NET client](/docs/dotnet-client/), so a TypeScript service can share locks, keys, and counters with services written in C#. It covers [distributed locks](/docs/distributed-locks/), the [key/value store](/docs/distributed-keyvalue-store/) with watches, batches, and range scans, [Kahuna Script](/docs/scripts/) and interactive [transactions](/docs/distributed-keyvalue-store/transactions/), and the [distributed sequencer](/docs/distributed-sequencer/). It also handles [leader-aware routing](/docs/client-routing/), snapshot holds, backups and restore, and cluster and range administration. It is an ESM package.
+The TypeScript client (`kahuna-client`) gives Node.js applications the same building blocks as the [.NET client](/docs/dotnet-client/). This means that a TypeScript service and a C# service can share the same locks and keys. The client also has [leader-aware routing](/docs/client-routing/).
+
+| Area | What the client supports |
+|------|--------------------------|
+| Coordination | [Distributed locks](/docs/distributed-locks/) and the [distributed sequencer](/docs/distributed-sequencer/) |
+| Data | The [key/value store](/docs/distributed-keyvalue-store/), with batches and range scans |
+| Change tracking | Watches and snapshot holds |
+| Logic | [Kahuna Script](/docs/scripts/) and interactive [transactions](/docs/distributed-keyvalue-store/transactions/) |
+| Rate limiting | [Distributed rate limiters](/docs/distributed-rate-limiting/) and HTTP middleware |
+| Administration | Backups and restore, cluster membership, and key ranges |
 
 ## Installation
 
@@ -23,7 +32,7 @@ await using client = new KahunaClient({
 
 `await using` closes the client's transport when the block exits. If your runtime does not support explicit resource management, call `await client.close()` yourself.
 
-For a cluster, pass multiple endpoints:
+For a cluster, pass the endpoints of several nodes.
 
 ```ts
 const client = new KahunaClient({
@@ -37,21 +46,21 @@ const client = new KahunaClient({
 
 ## Transport
 
-The TypeScript client supports gRPC and REST:
+The TypeScript client supports gRPC and REST.
 
 ```ts
 new KahunaClient({ endpoints, transport: "grpc" });
 new KahunaClient({ endpoints, transport: "rest" });
 ```
 
-gRPC is the default and has lower per-operation overhead. REST is useful when HTTP/2 is not available or when a deployment is easier to proxy through HTTP infrastructure. The package ships Kahuna's `.proto` files and loads them at runtime, so gRPC does not require a code-generation step.
+gRPC is the default and has lower per-operation overhead. REST is useful when HTTP/2 isn't available, or when a deployment is easier to proxy through HTTP infrastructure. The package includes Kahuna's `.proto` files and loads them at runtime. This means that gRPC doesn't need a code-generation step.
 
 ## Options
 
 | Option | Default | Meaning |
 |--------|---------|---------|
 | `endpoints` | required | One node URL or several node URLs. |
-| `transport` | `"grpc"` | `"grpc"`, `"rest"`, or a custom transport. |
+| `transport` | `"grpc"` | `"grpc"` or `"rest"`. You can also pass a custom transport. |
 | `routing` | `"auto"` | `"auto"`, `"roundRobin"`, `"learned"`, or `"metadata"`. |
 | `routingEndpointMap` | none | Maps server-advertised URLs to URLs this client can dial. |
 | `allowUnlistedRoutingEndpoints` | `false` | Allows the client to dial advertised endpoints not listed or mapped in options. |
@@ -59,12 +68,12 @@ gRPC is the default and has lower per-operation overhead. REST is useful when HT
 | `routeHintLifetimeMs` | `60000` | Maximum age of a learned route hint. |
 | `routingEndpointCooldownMs` | `5000` | Time a failed endpoint is skipped. |
 | `routingMetadataLifetimeMs` | `60000` | Metadata map lifetime in metadata routing mode. |
-| `upgradeUrls` | `false` | Keeps a lock handle on the node that served its acquisition when possible. |
-| `defaultOperationTimeoutMs` | `30000` | gRPC transport only. Deadline for calls without an explicit `AbortSignal`; `0` means no deadline. REST calls without a signal wait until the server answers. |
+| `upgradeUrls` | `false` | When possible, a lock handle uses the node that served its acquisition. |
+| `defaultOperationTimeoutMs` | `30000` | gRPC transport only. Deadline for a call when you don't pass an `AbortSignal`. `0` means no deadline. If you don't pass a signal to a REST call, the call waits until the server answers. |
 | `allowInsecureCertificateValidation` | `false` | Skips TLS certificate validation. Use only for local development. |
 | `trustedServerCertificateThumbprints` | `[]` | SHA-256 certificate pins in hexadecimal. |
 | `useHttp2` | `false` | REST transport only. |
-| `bearerToken` | `"xxx"` | REST transport only. Sent as `Authorization: Bearer <token>` on every REST request. The default is a placeholder, the same value the .NET REST client sends. |
+| `bearerToken` | `"xxx"` | REST transport only. Sent as `Authorization: Bearer <token>` on REST requests. The default is a placeholder, the same value the .NET REST client sends. |
 
 ## Key/Value
 
@@ -92,7 +101,7 @@ await client.compareRevisionAndSet(
 await client.delete("config/prod/search/enabled");
 ```
 
-Use `setNoRevision(...)` for cache-style keys where old versions are not needed:
+Use `setNoRevision(...)` for cache-style keys where you don't need old versions.
 
 ```ts
 await client.setNoRevision("cache/product/42", JSON.stringify(product), {
@@ -100,11 +109,11 @@ await client.setNoRevision("cache/product/42", JSON.stringify(product), {
 });
 ```
 
-The current [revision](/docs/glossary/#revision) still advances, but Kahuna skips the archived historical revision record for that write.
+The current [revision](/docs/glossary/#revision) advances, but Kahuna doesn't store a historical revision record for that write.
 
 ## Watch Key Changes
 
-Use a watch to refresh local state when persistent keys change. It can cover one key, a prefix, or a range. Open it before reading the current value so later changes are queued while that read runs:
+Use a watch to refresh local state when persistent keys change. A watch can cover a single key or a key prefix. It can also cover a key range. Open the watch before you read the current value. Changes that happen during the read are then queued.
 
 ```ts
 import { watchPrefix, isTerminalWatchFrame } from "kahuna-client";
@@ -123,7 +132,9 @@ for await (const frame of watch) {
 }
 ```
 
-`keysOnly: true` omits value bytes. The watch is an async iterable; `await using` closes its server streams, or you can call `await watch.close()` yourself. A terminal frame can mean missed changes. Reopen the watch and refresh its covered state. For a complete change feed, `client.watchKeyValues(request, { autoResume: true })` can replay from progress watermarks when the cluster enables the commit admission window and retains the needed log. See [Watch Persistent Key Changes](/docs/distributed-keyvalue-store/watches/) for its delivery contract and the [watch recipe](/docs/recipes/watch-key-changes/) for a refresh loop.
+`keysOnly: true` omits value bytes. The watch is an async iterable. `await using` closes its server streams, or you can call `await watch.close()` yourself. A terminal frame can mean that changes were missed. Reopen the watch and refresh the state that it covers.
+
+For a complete change feed, `client.watchKeyValues(request, { autoResume: true })` can replay from progress watermarks. This requires that the cluster enables the commit admission window and retains the needed log. For the delivery contract, see [Watch Persistent Key Changes](/docs/distributed-keyvalue-store/watches/). For a refresh loop, see the [watch recipe](/docs/recipes/watch-key-changes/).
 
 ## Batch Operations
 
@@ -139,9 +150,9 @@ const byKey = new Map(rows.map((row) => [row.key, row]));
 console.log(byKey.get("a")?.valueAsString());
 ```
 
-Batch results can return in the order the [partitions](/docs/glossary/#partition) respond. Match rows by `key`, not by array position.
+Batch results can return in the order that the [partitions](/docs/glossary/#partition) respond. Match rows by `key`. The array position of a row can differ from the request order.
 
-A batch is not atomic. Each item succeeds or fails on its own, so check `success` on every row. Use a [transaction](#transactions) when all items must commit or roll back together.
+A batch isn't atomic. Each item succeeds or fails separately. This means that you should check `success` on each row. Use a [transaction](#transactions) when all items must commit or roll back together.
 
 ## Scans and Historical Reads
 
@@ -164,9 +175,9 @@ for await (const row of client.scanByRange({ prefix: "users" }, { limit: 500 }))
 }
 ```
 
-`limit` is the page size, not a cap on the total. It defaults to `100`. `getByRange` returns one page; `scanByRange` walks the whole range and fetches `limit` rows per request.
+`limit` is the page size, and it defaults to `100`. It doesn't cap the total number of rows. `getByRange` returns one page. `scanByRange` reads all the pages of the range, with `limit` rows per request.
 
-Pass `snapshotMs` to read as of a historical wall-clock millisecond:
+Pass `snapshotMs` to read as of a historical wall-clock millisecond.
 
 ```ts
 const latest = await client.get("config/prod/search/enabled");
@@ -210,13 +221,13 @@ if (!(await stillOwned(lock))) {
 }
 ```
 
-`lock.extend()` resolves to `{ extended: true, fencingToken }` when the lease was extended; the token does not change. When this handle no longer owns the lock, it throws a `KahunaError` with a lock code such as `invalidOwner` or `lockDoesNotExist`. Treat that as losing the lock. `lock.info()` (or `client.getLockInfo(resource)`) reads the current owner, expiry, and fencing token.
+`lock.extend()` resolves to `{ extended: true, fencingToken }` when the lease was extended. The token doesn't change. When this handle no longer owns the lock, `extend()` throws a `KahunaError` with a lock code such as `invalidOwner` or `lockDoesNotExist`. Treat that error as a lost lock. `lock.info()` (or `client.getLockInfo(resource)`) reads the current owner and expiry time of the lock, together with its fencing token.
 
-Disposing an acquired `KahunaLock` releases it. If your runtime does not support `await using`, call `await lock.release()`.
+Disposing an acquired `KahunaLock` releases it. If your runtime doesn't support `await using`, call `await lock.release()`.
 
 ## Transactions
 
-Run a script on the server:
+`loadScript` loads a script, and `run` executes it on the server with parameters.
 
 ```ts
 const script = client.loadScript(`
@@ -238,7 +249,7 @@ const result = await script.run({
 });
 ```
 
-Use an interactive transaction when the logic belongs in application code:
+Use an interactive transaction when the logic belongs in application code.
 
 ```ts
 await client.withTransaction(
@@ -262,9 +273,9 @@ await client.withTransaction(
 );
 ```
 
-`withTransaction(...)` starts a fresh transaction when the callback throws a `KahunaError` with `aborted`, `mustRetry`, or `alreadyLocked`. It makes up to 10 attempts with a jittered backoff capped at 500 ms, then throws `aborted`. Any other error is raised at once. Because `mustRetry` can mean the commit outcome is unknown, the operation may run more than once: use `withTransaction` only for work that is safe to repeat.
+`withTransaction(...)` starts a new transaction when the callback throws a `KahunaError` with `aborted`, `mustRetry`, or `alreadyLocked`. It makes up to 10 attempts with a jittered backoff capped at 500 ms. After the last attempt, it throws `aborted`. Other errors are raised at once. `mustRetry` can mean that the commit outcome is unknown. This means that the callback may execute more than once. Use `withTransaction` only for work that is safe to repeat.
 
-To control finalization yourself, open a session with `beginTransaction`:
+To control finalization yourself, open a session with `beginTransaction`.
 
 ```ts
 import { isKeyValueCode } from "kahuna-client";
@@ -288,11 +299,11 @@ try {
 }
 ```
 
-`commit()` resolves to `true` when the transaction committed. With the built-in transports, a refusal throws a `KahunaError` instead of returning `false`. The client already retries a transient `mustRetry` a few times on the same session; if it still throws `mustRetry`, the transaction may have committed, and the session stays pending so you can call `commit()` again. After `aborted`, start a new transaction. Disposing a pending session rolls it back. See [Retry Outcomes](/docs/distributed-keyvalue-store/transactions/#retry-outcomes).
+`commit()` resolves to `true` when the transaction committed. With the built-in transports, a refused commit throws a `KahunaError`, and `commit()` doesn't return `false`. The client already retries a transient `mustRetry` a few times on the same session. If `commit()` throws `mustRetry` after these retries, the transaction may have committed. The session is left pending, and you can call `commit()` again. After `aborted`, start a new transaction. Disposing a pending session rolls it back. For more information, see [Retry Outcomes](/docs/distributed-keyvalue-store/transactions/#retry-outcomes).
 
-`commitWithTimestamp()` commits the same way and also returns `{ committed, commitTimestamp }`. Every write of the transaction and its watch events carry that timestamp, so a change-feed consumer can line up a snapshot with a watch cursor. The timestamp is zero when the commit wrote no persistent key through the durable path.
+`commitWithTimestamp()` commits the same way and also returns `{ committed, commitTimestamp }`. The writes of the transaction and their watch events carry that timestamp. This means that a change-feed consumer can line up a snapshot with a watch cursor. The timestamp is zero when the commit wrote no persistent key through the durable path.
 
-Set `origin` in the transaction options to label maintenance writes, such as `origin: "nightly-cleanup"` (at most 64 characters). Prepared intents and watch events carry the label only when the cluster runs with `--transaction-origin-tags`.
+Set `origin` in the transaction options to label maintenance writes, such as `origin: "nightly-cleanup"` (at most 64 characters). Prepared intents and watch events carry the label if the cluster is started with `--transaction-origin-tags`. If the flag isn't set, they don't carry the label.
 
 ## Sequences
 
@@ -315,7 +326,7 @@ console.log(orderId, batch.start, batch.end);
 
 ## Snapshot Holds
 
-Snapshot-hold calls take no `nodeUrl` and rotate through the configured endpoints. Holds are replicated cluster state, so any node can serve them. `renewSnapshotHold(holdId, leaseMs)` extends a hold, and `getSnapshotFloor()` reports the current floor; see [Snapshot Holds](/docs/distributed-keyvalue-store/snapshot-holds/#typescript-client).
+Snapshot-hold calls take no `nodeUrl` and rotate through the configured endpoints. Snapshot holds are replicated cluster state. This means that any node can serve them. `renewSnapshotHold(holdId, leaseMs)` extends a hold, and `getSnapshotFloor()` returns the current floor. For more information, see [Snapshot Holds](/docs/distributed-keyvalue-store/snapshot-holds/#typescript-client).
 
 ```ts
 import { snapshotAt } from "kahuna-client";
@@ -340,22 +351,22 @@ try {
 
 ## Backups and Restore
 
-Backup and restore calls take no `nodeUrl` and rotate through the configured endpoints. A backup catalog belongs to the node that serves the call, so use a client with a single endpoint for backup and restore work:
+Backup and restore calls take no `nodeUrl` and rotate through the configured endpoints. A backup catalog belongs to the node that serves the call. For backup and restore work, use a client with a single endpoint.
 
 ```ts
 await using admin = new KahunaClient({ endpoints: "https://node1:8082" });
 ```
 
 ```ts
-const full = await client.takeCoordinatedBackup();
-const incremental = await client.takeIncrementalBackup(full.backupId);
+const full = await admin.takeCoordinatedBackup();
+const incremental = await admin.takeIncrementalBackup(full.backupId);
 
-const backups = await client.listBackups();
-const chain = await client.getBackupChain(incremental.backupId);
+const backups = await admin.listBackups();
+const chain = await admin.getBackupChain(incremental.backupId);
 
-const preview = await client.collectBackupGarbage({ dryRun: true });
+const preview = await admin.collectBackupGarbage({ dryRun: true });
 
-const restored = await client.restore(
+const restored = await admin.restore(
   incremental.backupId,
   "/var/lib/kahuna/restored",
   { targetTimeMs: 0 }
@@ -366,11 +377,19 @@ Restore target paths are server-side paths, matching the CLI and .NET client beh
 
 ## Rate Limiting
 
-The rate limiters keep their budget in Kahuna, so every replica of an application draws from one shared limit. They run the same scripts and name the same keys as the .NET limiters, so .NET and TypeScript replicas that use the same key and settings share one budget.
+The rate limiters store their budget in Kahuna. This means that the replicas of an application draw from one shared limit. The TypeScript limiters use the same scripts and key names as the .NET limiters. .NET and TypeScript replicas that use the same key and settings share one budget.
 
-- Limiters: `KahunaFixedWindowRateLimiter`, `KahunaSlidingWindowRateLimiter`, `KahunaTokenBucketRateLimiter`, and `KahunaConcurrencyLimiter`. `KahunaPartitionedRateLimiter` keeps one limiter per partition key, such as a user or tenant.
-- `rateLimitKeyFor(policy, partition)` names the key `rate-limit/<policy>/<partition>`, or `rate-limit/<policy>` without a partition.
-- `kahuna-client/middleware` provides `kahunaRateLimit` for Express, Connect, and `node:http`, and `withKahunaRateLimit` for Fetch-style handlers that take a `Request` and return a `Response`. A refused request gets status 429 and, when known, a `Retry-After` header.
+| Limiter | Limits |
+|---------|--------|
+| `KahunaFixedWindowRateLimiter` | Requests in a fixed time window |
+| `KahunaSlidingWindowRateLimiter` | Requests in a sliding time window |
+| `KahunaTokenBucketRateLimiter` | Requests with a token bucket |
+| `KahunaConcurrencyLimiter` | Requests that are in progress at the same time |
+| `KahunaPartitionedRateLimiter` | Requests for each partition key, such as a user or tenant, with one limiter per key |
+
+`rateLimitKeyFor(policy, partition)` returns the key `rate-limit/<policy>/<partition>`. If you omit the partition, the key is `rate-limit/<policy>`.
+
+`kahuna-client/middleware` has two adapters. `kahunaRateLimit` is for Express, Connect, and `node:http`. `withKahunaRateLimit` is for Fetch-style handlers that take a `Request` and return a `Response`. A refused request gets status 429. When the retry time is known, the response also has a `Retry-After` header.
 
 ```ts
 import express from "express";
@@ -387,7 +406,7 @@ app.post("/login", kahunaRateLimit<express.Request>({
 }), login);
 ```
 
-Limiter state is ephemeral by default. See [Distributed Rate Limiting](/docs/distributed-rate-limiting/) for the algorithms, options, durability trade-off, and failure modes.
+Limiter state is ephemeral by default. For more information, such as the durability trade-off and failure modes, see [Distributed Rate Limiting](/docs/distributed-rate-limiting/).
 
 ## Cluster and Range Administration
 
@@ -403,11 +422,11 @@ await client.splitRange("orders", "orders/50000");
 await client.mergeRanges();
 ```
 
-Range registration seeds the descriptor through the leader of partition 0 (the system partition) and waits for local visibility. Other nodes update their local routing when they apply the committed range map, after a restore, and when they install a Raft [snapshot](/docs/glossary/#snapshot). An `Indeterminate` result does not mean the change rolled back: the proposal may have committed. Verify or retry instead of assuming a rollback. See [Key-Range Sharding](/docs/distributed-keyvalue-store/key-range-sharding/#how-a-key-space-becomes-range-routed).
+Range registration seeds the descriptor through the leader of partition 0 (the system partition) and waits for local visibility. Other nodes update their local routing when they apply the committed range map. A restore and the install of a Raft [snapshot](/docs/glossary/#snapshot) also update it. An `Indeterminate` result doesn't mean that the change rolled back, because the proposal may have committed. Verify the result or retry the call. For more information, see [Key-Range Sharding](/docs/distributed-keyvalue-store/key-range-sharding/#how-a-key-space-becomes-range-routed).
 
 ## Errors and Cancellation
 
-Protocol failures throw `KahunaError`:
+Protocol failures throw `KahunaError`.
 
 ```ts
 import { KahunaError, isKeyValueCode } from "kahuna-client";
@@ -425,22 +444,27 @@ try {
 }
 ```
 
-Every operation accepts an `AbortSignal`:
+You can pass an `AbortSignal` to any operation.
 
 ```ts
 await client.get("key", { signal: AbortSignal.timeout(2_000) });
 ```
 
-JavaScript numbers are safe up to `Number.MAX_SAFE_INTEGER`. Revisions, fencing tokens, and sequence values cross the wire as 64-bit integers, so avoid sequence ranges above that JavaScript precision limit.
+JavaScript numbers are safe up to `Number.MAX_SAFE_INTEGER`. Values such as revisions and sequence values cross the wire as 64-bit integers. Avoid sequence ranges above the JavaScript precision limit.
 
 ## Other APIs
 
-The client has more methods than this page shows. Each is documented on its feature page:
+The client has more methods than this page shows. Each method is documented on its feature page.
 
-- Locks: `client.getLockInfo`, `client.extendLock`, `client.releaseLock`, and `lock.info()`. See [Distributed Locks](/docs/distributed-locks/#api).
-- Key/value: `compareValueAndSet` ([Compare Value and Set](/docs/distributed-keyvalue-store/api/#compare-value-and-set)), `extend` ([Extend](/docs/distributed-keyvalue-store/api/#extend)), `getRevision` ([Revisions](/docs/distributed-keyvalue-store/revisions/#querying-previous-revisions)), `exists` ([Exists](/docs/distributed-keyvalue-store/api/#exists)), and the batch forms `deleteMany` and `existsMany`.
-- Scripts: `client.executeScript(script, { parameters })` runs a script without loading it first. See [Kahuna Script](/docs/scripts/).
-- Sequences: `updateSequence`, `getSequence`, and `deleteSequence`. See [Sequencer Clients](/docs/distributed-sequencer/clients/#typescript-methods).
-- Snapshot and history holds: `renewSnapshotHold`, `getSnapshotFloor`, `acquireHistoryHolds`, `renewHistoryHolds`, `releaseHistoryHolds`, and `listHistoryHolds`. See [Snapshot Holds](/docs/distributed-keyvalue-store/snapshot-holds/) and [Resume a Complete Change Feed](/docs/distributed-keyvalue-store/watches/#resume-a-complete-change-feed).
-- Ranges: `getRanges` and `removeKeyRange`. See [Inspect and Administer Ranges](/docs/distributed-keyvalue-store/key-range-sharding/#inspect-and-administer-ranges).
-- Routing: `client.routing` returns the routing mode in force, with `"auto"` resolved. See [Client Leader-Aware Routing](/docs/client-routing/).
+| Area | Methods | Documentation |
+|------|---------|---------------|
+| Locks | `client.getLockInfo`, `client.extendLock`, `client.releaseLock`, `lock.info()` | [Distributed Locks](/docs/distributed-locks/#api) |
+| Key/value | `compareValueAndSet`, `extend`, `exists` | [Key/Value API](/docs/distributed-keyvalue-store/api/#compare-value-and-set) |
+| Batches | `deleteMany`, `existsMany` | [Batch Operations](#batch-operations) |
+| Revisions | `getRevision` | [Revisions](/docs/distributed-keyvalue-store/revisions/#querying-previous-revisions) |
+| Scripts | `client.executeScript(script, { parameters })`, which loads and executes a script in one call | [Kahuna Script](/docs/scripts/) |
+| Sequences | `updateSequence`, `getSequence`, `deleteSequence` | [Sequencer Clients](/docs/distributed-sequencer/clients/#typescript-methods) |
+| Snapshot holds | `renewSnapshotHold`, `getSnapshotFloor` | [Snapshot Holds](/docs/distributed-keyvalue-store/snapshot-holds/) |
+| History holds | `acquireHistoryHolds`, `renewHistoryHolds`, `releaseHistoryHolds`, `listHistoryHolds` | [Resume a Complete Change Feed](/docs/distributed-keyvalue-store/watches/#resume-a-complete-change-feed) |
+| Ranges | `getRanges`, `removeKeyRange` | [Inspect and Administer Ranges](/docs/distributed-keyvalue-store/key-range-sharding/#inspect-and-administer-ranges) |
+| Routing | `client.routing`, which returns the routing mode in force, with `"auto"` resolved | [Client Leader-Aware Routing](/docs/client-routing/) |

@@ -1,17 +1,17 @@
 # User-Defined Functions
 
-Kahuna Script can call deployment-specific functions written in C#, much like a user-defined function in a SQL database. Use them when small domain logic, such as a checksum or a tax rule, should run inside the transaction, next to the data.
+Kahuna Script can call deployment-specific functions written in C#, much like a user-defined function in a SQL database. Use them when small domain logic, such as a checksum or a tax rule, should execute in the transaction, next to the data.
 
 ```kahuna
 let total = acme_price_with_tax(@amount, "ES")
 set @checksum_key acme_crc32(@payload)
 ```
 
-Good candidates are hashing, validation, encoding, formatting, and pure business predicates. A function should not perform I/O or call back into Kahuna.
+Good candidates are pure computations, such as hashing or validation. A function shouldn't do I/O or call back into Kahuna.
 
 ## Write a Function
 
-User functions use the `Kahuna.Extensibility` API:
+User functions use the `Kahuna.Extensibility` API.
 
 ```csharp
 using Kahuna.Extensibility;
@@ -22,7 +22,7 @@ static KahunaValue Double(in KahunaFunctionContext context, ReadOnlySpan<KahunaV
 }
 ```
 
-`KahunaValue` supports the same value kinds as the script language:
+`KahunaValue` supports the same value kinds as the script language.
 
 | Kind | Build | Read |
 |------|-------|------|
@@ -36,11 +36,16 @@ static KahunaValue Double(in KahunaFunctionContext context, ReadOnlySpan<KahunaV
 
 The `As*` methods throw `KahunaFunctionException` when the kind does not match. Use `TryGet*` methods when a script can pass more than one kind.
 
-`KahunaFunctionContext` exposes the function name, script line, transaction id, read timestamp, node name, logger, and `Fail(message)`. It does not expose key/value APIs.
+`KahunaFunctionContext` exposes the call context. It doesn't expose key/value APIs.
+
+- The function name and script line
+- The transaction id and read timestamp
+- The node name and a logger
+- `Fail(message)`, which fails the call
 
 ## Register Functions
 
-For an embedded node, register before constructing the node:
+For an embedded node, register the functions before you construct the node.
 
 ```csharp
 EmbeddedKahunaOptions options = new();
@@ -52,7 +57,7 @@ await using EmbeddedKahunaNode node = new(options, loggerFactory);
 await node.StartAsync(cancellationToken);
 ```
 
-For `kahuna-server`, publish a provider in an extension assembly:
+For `kahuna-server`, publish a provider in an extension assembly.
 
 ```csharp
 using Kahuna.Extensibility;
@@ -66,14 +71,14 @@ public sealed class AcmeFunctions : IKahunaFunctionProvider
 }
 ```
 
-Then load it at startup:
+Then load the assembly at startup.
 
 ```bash
 kahuna-server \
   --extension-assembly /opt/acme/Acme.KahunaFunctions.dll
 ```
 
-`--extension-assembly` is repeatable. Without it, the server loads no extension functions.
+`--extension-assembly` is repeatable. If you don't pass it, the server doesn't load extension functions.
 
 ## Registration Rules
 
@@ -84,17 +89,17 @@ kahuna-server \
 - `maxArgs` must be `-1` for variadic functions or greater than or equal to `minArgs`.
 - Registration must finish before the node is built.
 
-`max_int`, `min_int`, `max_double`, and `min_double` are reserved built-in names starting in Kahuna 1.15.0. An extension registered under one of these names must be renamed before upgrading.
+Starting in Kahuna 1.15.0, the numeric limit functions are reserved built-in names: `max_int`, `min_int`, `max_double`, `min_double`. If an extension uses one of these names, rename it before you upgrade.
 
-Prefix names with an application tag, such as `acme_crc32`, so a future built-in function does not collide with your scripts.
+Prefix names with an application tag, such as `acme_crc32`. A future built-in function then can't collide with your scripts.
 
 ## Cluster Rules
 
-Function registrations are not replicated. Every node that may coordinate scripts must load the same function set.
+Function registrations aren't replicated. All nodes that can coordinate scripts must load the same function set.
 
-A node that lacks a function still works as a replica: it replicates and recovers data, receives backups, and serves values that another node computed with the function. It fails only when it coordinates a script that calls the missing function.
+A node that doesn't have a function works normally as a replica. It replicates and recovers data and receives backups. It also serves values that another node computed with the function. The node fails only if it coordinates a script that calls the missing function.
 
-Each node reports a fingerprint of its registered function names and argument counts. The fingerprint appears in startup logs, metrics, and undefined-function errors:
+Each node computes a fingerprint of its registered function names and argument counts. The fingerprint is in startup logs and metrics, and in undefined-function errors.
 
 ```text
 Undefined function 'acme_crc32' on node kahuna-2 (functions 3f2a91c0d4e17b55)
@@ -106,11 +111,11 @@ Different fingerprints mean the nodes loaded different extension builds.
 
 - Keep functions synchronous and fast.
 - Do not perform network or disk I/O.
-- Do not call `IKahuna`, `KahunaClient`, or other Kahuna APIs from inside a function.
+- Don't call Kahuna APIs, such as `IKahuna` or `KahunaClient`, from a function.
 - Keep captured state immutable and thread-safe.
 - Make functions idempotent because transactions can be retried.
-- Prefer deterministic results. Use `context.ReadTimestamp` or `hlc()` instead of wall-clock reads when ordering matters.
-- Return only finite doubles, including inside arrays. NaN or infinity fails the call with `Errored`.
+- Prefer deterministic results. When ordering matters, use `context.ReadTimestamp` or `hlc()`. Don't read the wall clock.
+- Return only finite doubles, also in arrays. NaN or infinity fails the call with `Errored`.
 - Bound returned strings and byte arrays because returned values can be replicated through [Raft](/docs/glossary/#raft).
 
 Functions cannot appear in key position. Build or choose key names in the client and pass them as placeholders.
@@ -135,12 +140,12 @@ Slow functions are not aborted by the function dispatcher. The transaction timeo
 |------------|---------|
 | `kahuna.script_functions.registered` | Registered function count, tagged with node and fingerprint. |
 | `kahuna.script_functions.calls` | Calls per function since process start. |
-| `kahuna.script_functions.elapsed_ms` | Total time spent inside each function. |
+| `kahuna.script_functions.elapsed_ms` | Total time spent in each function. |
 
 `--function-slow-warn-ms` logs a warning when a user-defined function takes longer than the threshold. The default is `50` ms. Set it to `0` to disable the slow-call warning.
 
 ## Security
 
-Extension assemblies run inside the server process with the server's privileges. They are not sandboxed. Treat them like server binaries: build, sign, distribute, and roll them out through the same production process.
+Extension assemblies execute in the server process with the privileges of the server. They aren't sandboxed. Treat them like server binaries in your production build and rollout process, and sign them.
 
-Startup fails if an extension assembly is missing, has no provider, throws during registration, or registers an invalid name.
+Startup fails if an extension assembly is missing or doesn't publish a provider. It also fails if registration throws or registers an invalid name.

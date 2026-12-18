@@ -4,9 +4,9 @@ import TabItem from '@theme/TabItem';
 
 # Tutorial: Distributed Locking
 
-Processes on different servers often compete for the same resource: two nodes run the same scheduled job, or two requests process the same payment. A **distributed lock** lets only one of them proceed at a time, like a `lock` statement shared by every server. Typical uses are **leader election, safe deployments, and preventing double execution of scheduled jobs**.
+Processes on different servers often compete for the same resource. For example, two nodes run the same scheduled job, or two requests process the same payment. A **distributed lock** lets only one of them proceed at a time, like a `lock` statement that all servers share. Typical uses include **leader election** and **safe deployments**.
 
-In this tutorial, you use Kahuna locks to prevent double payments, coordinate job workers, and keep two backups from running at once.
+In this tutorial, you use Kahuna locks to prevent double payments and coordinate job workers. You also keep two backups from running at once.
 
 <div style={{textAlign: 'center'}}>
 <img src={Kahuna2} height="250" />
@@ -14,9 +14,9 @@ In this tutorial, you use Kahuna locks to prevent double payments, coordinate jo
 
 ## Basic Example : Preventing Double Payments
 
-Only one process can hold a lock at a time. Other processes that try to acquire it must retry or give up, so only the lock holder runs the critical operation.
+Only one process can hold a lock at a time. Other processes that try to acquire it must retry or give up. This means that only the lock owner executes the critical operation.
 
-In this example, the lock has a 20-second **[lease](/docs/distributed-locks/leases/)**. If the process crashes or fails to release the lock, the lock expires when the lease ends, so it is never left dangling.
+In this example, the lock has a 20-second **[lease](/docs/distributed-locks/leases/)**. If the process crashes or doesn't release the lock, the lock expires when the lease ends. The lock can't stay held forever.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -84,13 +84,13 @@ if (paymentLease.acquired) {
 
 If several workers try to process the same payment at once, the lock on `paymentLockKey` lets only one of them proceed.
 
-The lock does not remember that a payment already finished, so make the payment idempotent too: store its status in a database and treat any later attempt to process the same payment as already completed, whether or not that attempt acquired the lock. Together, the lock and the idempotent operation prevent double payments.
+The lock doesn't remember that a payment already finished. For this reason, you should make the payment idempotent too. Store its status in a database, and treat any later attempt to process the same payment as completed. This applies whether or not that attempt acquired the lock. Together, the lock and the idempotent operation prevent double payments.
 
 ### High-Volume Job Scheduling in Microservices
 
-In this example, a job scheduler runs on several servers. Every time a new job enters a processing queue, one scheduler instance must acquire a lock to pick up and process it.
+In this example, several servers have a job scheduler. When a new job enters a processing queue, one scheduler instance must acquire a lock to pick up and process it.
 
-The jobs are small and finish quickly, so each instance holds the lock only briefly. Because jobs arrive rapidly, the other instances try to acquire the lock as soon as it is free. Instead of giving up when the lock is busy, each instance waits and retries:
+The jobs are small and finish quickly. This means that each instance has the lock for a short time. Jobs arrive rapidly, and the other instances try to acquire the lock as soon as it is free. When the lock is busy, each instance waits and retries.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -159,11 +159,11 @@ while (true) {
 </TabItem>
 </Tabs>
 
-This pattern appears in systems that combine a task queue, such as RabbitMQ, Kafka, or Redis, with Kahuna. One global lock serializes the workers: only one instance fetches and processes a job at a time, so throughput is limited by how long each worker holds the lock. To process jobs in parallel, lock each job instead, as in [Idempotent Jobs](/docs/recipes/idempotent-jobs/).
+This pattern appears in systems that combine a task queue, such as RabbitMQ or Kafka, with Kahuna. One global lock serializes the workers. Only one instance fetches and processes a job at a time. This means that throughput is limited by the time that each worker has the lock. To process jobs in parallel, lock each job, as in [Idempotent Jobs](/docs/recipes/idempotent-jobs/).
 
 ### Prevent double backup process
 
-Locks also work from the command line with the **[Kahuna CLI](/docs/kahuna-cli/)**, which helps in operations scripts. This script uses a lock to keep two machines from backing up the same PostgreSQL database at the same time:
+Locks also work from the command line with the **[Kahuna CLI](/docs/kahuna-cli/)**, which helps in operations scripts. This script uses a lock to keep two machines from backing up the same PostgreSQL database at the same time.
 
 ```bash
 #!/bin/bash

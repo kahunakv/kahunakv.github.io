@@ -5,11 +5,11 @@ import TabItem from '@theme/TabItem';
 
 Queues and schedulers can hand the same job to more than one worker, for example after a worker times out and the job is retried. If two workers run it, a customer can receive two invoices. Use this recipe when a worker pool must process each logical job once, or at least prevent duplicate side effects from concurrent workers.
 
-This recipe combines:
+This recipe combines three mechanisms.
 
 - a lock to claim active processing
 - a persistent key to record completion
-- compare-and-set behavior to avoid overwriting another worker's result: the status is written with [`NX`](/docs/scripts/commands/set/#nx), so it is set only if no status exists yet
+- compare-and-set behavior to avoid overwriting another worker's result: the status is written with [`NX`](/docs/scripts/commands/set/#nx). This means that it is set only if a status doesn't exist yet
 
 ## Key Layout
 
@@ -18,7 +18,7 @@ jobs/{job-id}/lock
 jobs/{job-id}/status
 ```
 
-Example:
+For example, the job `invoice-2048` uses these keys.
 
 ```text
 jobs/invoice-2048/lock
@@ -27,7 +27,7 @@ jobs/invoice-2048/status
 
 ## Claim and Complete
 
-The worker checks the status before and after it acquires the lock, because another worker may have completed the job while this one waited:
+The worker checks the status before and after it acquires the lock, because another worker may have completed the job while this one waited.
 
 ```mermaid
 flowchart TD
@@ -127,11 +127,11 @@ if (!marked.success) {
 </TabItem>
 </Tabs>
 
-The status write succeeds only if no status exists yet. Normally the lock already keeps a second worker out, so the conditional write matters when the lock did not: if processing outlasts the 30 second [lease](/docs/glossary/#lease), the lock expires and another worker can claim the job and run it again. The `NX` write still records completion once, but it cannot undo work that already ran, and releasing the expired lock at the end can raise an error. Only side effects that check the [fencing token](/docs/distributed-locks/fencing-tokens/) are protected from a second run. For long jobs, extend the lease between steps with `TryExtend` (.NET) or `extend` (TypeScript), as in [Leader Election](/docs/recipes/leader-election/#renew-while-healthy), and stop when the extension fails.
+The status write succeeds only if no status exists yet. Normally, the lock already prevents a second worker from entering. The conditional write matters when the lock fails. If processing outlasts the 30 second [lease](/docs/glossary/#lease), the lock expires, and another worker can claim the job and run it again. The `NX` write records completion only once, but it cannot undo work that already ran, and releasing the expired lock at the end can raise an error. Only side effects that check the [fencing token](/docs/distributed-locks/fencing-tokens/) are protected from a second run. For long jobs, extend the lease between steps with `TryExtend` (.NET) or `extend` (TypeScript), as in [Leader Election](/docs/recipes/leader-election/#renew-while-healthy), and stop when the extension fails.
 
 ## Scripted Status Transition
 
-For state transitions that should happen atomically on the server, use a script:
+For state transitions that should happen atomically on the server, use a script.
 
 ```kahuna
 let status = get @status_key

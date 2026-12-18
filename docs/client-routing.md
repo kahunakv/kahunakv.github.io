@@ -3,11 +3,11 @@ import TabItem from '@theme/TabItem';
 
 # Client Leader-Aware Routing
 
-Kahuna accepts requests on every node. If a request lands on a node that is not the [leader](/docs/glossary/#leader-follower-and-learner) of the target [partition](/docs/glossary/#partition), that node forwards the request to the current owner. Client leader-aware routing removes many of those extra hops by letting the client learn where a resource lives and send later requests there directly.
+Each Kahuna node can take requests. If a request reaches a node that isn't the [leader](/docs/glossary/#leader-follower-and-learner) of the target [partition](/docs/glossary/#partition), that node forwards the request to the current owner. Client leader-aware routing removes many of those extra hops. The client learns where a resource is and sends later requests there directly.
 
-The gain is lower latency and less work on the cluster. A request that goes straight to the partition leader skips one network hop between nodes, and nodes spend less effort forwarding traffic. Most applications get this without any change: the default `Auto` mode turns on learned routing when the client is configured with several endpoints. Change the mode only to turn routing off (`RoundRobin`), or to route even the first request for a resource directly (`Metadata`).
+The gain is lower latency and less work on the cluster. A request that goes straight to the partition leader skips one network hop between nodes, and nodes spend less effort forwarding traffic. Most applications get this benefit, and they don't need a change. The default `Auto` mode turns on learned routing when the client has several endpoints. Change the mode only to turn routing off (`RoundRobin`), or to route the first request for a resource directly (`Metadata`).
 
-Routing is advisory. The server still re-resolves the key, lock, or sequence when the request arrives, checks that the key's range has not split or moved since the route was learned, and verifies leadership. A stale route costs a forward or retry, not a wrong result.
+Routing is advisory. When the request arrives, the server resolves the target again. It checks that the key's range didn't split or move since the route was learned, and it verifies leadership. A stale route costs a forward or retry, not a wrong result.
 
 ```mermaid
 sequenceDiagram
@@ -27,12 +27,12 @@ sequenceDiagram
 
 ## Modes
 
-Set `KahunaOptions.Routing` in .NET or `routing` in TypeScript:
+Set `KahunaOptions.Routing` in .NET or `routing` in TypeScript.
 
 | Mode (.NET / TypeScript) | Behavior |
 |------|----------|
 | `Auto` / `"auto"` | Default. Uses `Learned` when the client has several endpoints and `RoundRobin` when it has one. |
-| `RoundRobin` / `"roundRobin"` | Rotates over configured endpoints without route learning. |
+| `RoundRobin` / `"roundRobin"` | Rotates over configured endpoints. It doesn't learn routes. |
 | `Learned` / `"learned"` | Reuses the endpoint reported by a previous response for the same resource. Unknown resources fall back to round-robin selection. |
 | `Metadata` / `"metadata"` | Uses learned routes and also reads cluster routing metadata so unseen resources can route directly. |
 
@@ -75,9 +75,9 @@ const client = new KahunaClient({
 </TabItem>
 </Tabs>
 
-`Auto` is usually the right starting point. A single-endpoint client stays on `RoundRobin` because it cannot use hints that name other nodes unless those endpoints are also configured or mapped.
+`Auto` is usually the right starting point. A single-endpoint client uses `RoundRobin`. It can't use hints that name other nodes, unless those endpoints are also configured or mapped.
 
-`Auto` looks only at the number of configured endpoints. A client with one endpoint and a `RoutingEndpointMap` (or `AllowUnlistedRoutingEndpoints`) still resolves to `RoundRobin` and ignores the map. If that client should follow hints to the mapped nodes, set `Learned` or `Metadata` explicitly.
+`Auto` looks only at the number of configured endpoints. A client with one endpoint and a `RoutingEndpointMap` (or `AllowUnlistedRoutingEndpoints`) also resolves to `RoundRobin` and ignores the map. If that client should follow hints to the mapped nodes, set `Learned` or `Metadata` explicitly.
 
 To check which mode a client resolved, read `client.EffectiveRouting` in .NET or `client.routing` in TypeScript. Both return the mode in force, with `Auto` already resolved.
 
@@ -89,17 +89,17 @@ To check which mode a client resolved, read `client.EffectiveRouting` in .NET or
 | Lock operations | Routed by lock resource in a separate routing domain from key/value keys. |
 | Sequence operations | Routed by the sequence storage key rule. |
 | Batch point operations | Server-dispatched, while per-item routes are learned from the response. |
-| Prefix, bucket, and range scans | Server-dispatched because one coordinator owns fan-out, pagination, and merge. |
-| Transaction scripts and sessions | Routed by coordinator identity, not by an individual data key. |
-| Cluster, range, backup, and snapshot administration | Not routed by key. Range administration, cluster placement, and leave calls honor an explicit `nodeUrl` argument. Cluster membership, backup, restore, snapshot-hold, and history-hold calls take no `nodeUrl` and rotate through the configured endpoints in both clients. |
+| Prefix, bucket, and range scans | Server-dispatched, because one coordinator owns the fan-out and pagination, and the merge. |
+| Transaction scripts and sessions | Routed by coordinator identity. An individual data key doesn't decide the route. |
+| Administration calls | Not routed by key. Range administration and cluster placement calls honor an explicit `nodeUrl` argument, and so do leave calls. Other administration calls don't take a `nodeUrl`, for example cluster membership and backup calls. They rotate through the configured endpoints in both clients. |
 
-Forwarded point and batch reads re-resolve ownership at the receiving node. A follower that holds a copy of the partition does not answer from that copy; it forwards the request on. Each forwarded request carries a small hop budget, a limit on how many times it can be forwarded, so a brief disagreement about who leads cannot cause a forwarding loop. When the budget runs out, the node returns `MustRetry` instead of serving its local state. Forwarded sequence operations work the same way: a follower redirects them to the leader and refuses them when the budget runs out.
+Forwarded point and batch reads resolve ownership again at the receiving node. A follower that has a copy of the partition doesn't answer from that copy. It forwards the request. Each forwarded request carries a small hop budget, a limit on how many times it can be forwarded. This means that a brief disagreement about the leader can't cause a forwarding loop. When the budget is used up, the node returns `MustRetry`. It doesn't serve its local state. Forwarded sequence operations work the same way. A follower redirects them to the leader, and it returns a refusal when the budget is used up.
 
 Batch calls intentionally stay server-dispatched. Splitting one batch into several client requests would make transport failures ambiguous per group, while the server already returns per-item outcomes and route hints.
 
 ## Server Advertisement
 
-Servers include advisory route hints in REST and gRPC responses by default. Configure what endpoint a node advertises with:
+Servers include advisory route hints in REST and gRPC responses by default. Configure what endpoint a node advertises with these flags.
 
 | Flag | Meaning |
 |------|---------|
@@ -108,7 +108,7 @@ Servers include advisory route hints in REST and gRPC responses by default. Conf
 | `--disable-peer-endpoint-advertisement` | Do not name peer nodes in hints. Use this when peer client URLs cannot be derived from Raft endpoints. |
 | `--disable-routing-hints` | Return no routing hints. Clients keep their configured endpoint selection. |
 
-The default derived endpoint is:
+This is the default derived endpoint.
 
 ```text
 <advertised scheme><raft host>:<raft port>
@@ -116,11 +116,11 @@ The default derived endpoint is:
 
 Set `--advertised-client-endpoint` explicitly when clients reach a node through a different host or port than the cluster uses internally, such as container port mapping or separate internal and external DNS names.
 
-In `MutualTls` deployments, routing hints must name application listeners, not the mTLS cluster listener. Set `--advertised-client-endpoint` on each node and use `--disable-peer-endpoint-advertisement` unless every peer application URL can be derived safely. A normal client cannot follow a hint that points at a listener requiring node certificates.
+In `MutualTls` deployments, routing hints must name application listeners. They must not name the mTLS cluster listener. Set `--advertised-client-endpoint` on each node, and use `--disable-peer-endpoint-advertisement` unless all peer application URLs can be derived safely. A normal client cannot follow a hint that points at a listener requiring node certificates.
 
 ## Endpoint Mapping
 
-A response cannot make the client dial an arbitrary address by default. A hint is accepted only when it resolves to a configured endpoint.
+A response cannot make the client dial an arbitrary address by default. A hint is accepted only if it resolves to a configured endpoint.
 
 Use `RoutingEndpointMap` when servers advertise internal addresses but the application dials external addresses:
 
@@ -169,11 +169,11 @@ const client = new KahunaClient({
 </TabItem>
 </Tabs>
 
-Set `AllowUnlistedRoutingEndpoints = true` (`allowUnlistedRoutingEndpoints: true` in TypeScript) only when every advertised node URL is trusted and client-reachable, including nodes added after the client starts.
+Set `AllowUnlistedRoutingEndpoints = true` (`allowUnlistedRoutingEndpoints: true` in TypeScript) only if all advertised node URLs are trusted and client-reachable, including nodes added after the client starts.
 
 ## Metadata Mode
 
-`Metadata` mode reads `GET /v1/cluster/routing` or the equivalent gRPC `Cluster.GetRoutingMetadata` call. The map includes:
+`Metadata` mode reads `GET /v1/cluster/routing` or the equivalent gRPC `Cluster.GetRoutingMetadata` call. The map includes these parts.
 
 - hash-routing rules for normal key spaces, including [placement groups](/docs/distributed-keyvalue-store/buckets/#placement-groups) (related key spaces kept on the same partition)
 - key-range descriptors and generations for range-routed key spaces
@@ -184,11 +184,11 @@ The current hash algorithm identifier is `kahuna.placement-group-jump-xxh32-v1`.
 
 The metadata read is not on the critical path of an operation. If no usable map is available, the operation goes out through learned routing or round-robin selection and the refreshed map helps later operations.
 
-Clients refuse metadata they cannot interpret exactly, including unknown schema versions, unknown hash algorithms or separators, a range map that changed while the server was assembling the response, missing leaders, or key-range gaps. In those cases the client falls back instead of guessing.
+Clients don't use metadata that they can't interpret exactly. Examples are unknown schema versions and unknown hash algorithms, and key-range gaps. In those cases, the client uses learned routing or round-robin selection. It doesn't guess.
 
 ## Cache and Metrics
 
-Relevant client options. The .NET options are `TimeSpan` values; the TypeScript options are milliseconds:
+The table lists the relevant client options. The .NET options are `TimeSpan` values, and the TypeScript options are in milliseconds.
 
 | .NET option | TypeScript option | Default | Meaning |
 |-------------|-------------------|---------|---------|
@@ -199,7 +199,7 @@ Relevant client options. The .NET options are `TimeSpan` values; the TypeScript 
 | `RoutingEndpointMap` | `routingEndpointMap` | none | Maps server-advertised URLs to URLs this client dials. |
 | `AllowUnlistedRoutingEndpoints` | `allowUnlistedRoutingEndpoints` | `false` | Allows dialing advertised endpoints that are neither configured nor mapped. |
 
-The .NET client publishes routing counters under the `Kahuna.Client.Routing` meter. Every instrument name starts with `kahuna.client.routing.`:
+The .NET client publishes routing counters under the `Kahuna.Client.Routing` meter. All instrument names start with `kahuna.client.routing.`.
 
 | Counter | Meaning |
 |---------|---------|
@@ -210,18 +210,26 @@ The .NET client publishes routing counters under the `Kahuna.Client.Routing` met
 | `kahuna.client.routing.endpoints_suppressed` | Endpoints put into failure cooldown. |
 | `kahuna.client.routing.suppressed_routes_skipped` | Cached routes skipped because their endpoint was cooling down. |
 | `kahuna.client.routing.metadata_refreshes` | Metadata reads issued. |
-| `kahuna.client.routing.metadata_refreshes_coalesced` | Metadata reads served by another caller's in-flight read instead of a new request. |
+| `kahuna.client.routing.metadata_refreshes_coalesced` | Metadata reads served by the in-flight read of another caller. No new request was sent. |
 | `kahuna.client.routing.metadata_refresh_failures` | Metadata reads that produced no usable map. |
 
 If `hints_rejected` with `reason=endpoint_rejected` climbs while cache hits stay low, the server is advertising endpoints the client was not configured or mapped to dial.
 
-The TypeScript client publishes no meter. For diagnostics, `client.router?.metrics` holds in-process counters with the same meanings (`cacheHits`, `cacheMisses`, `metadataHits`, `hintsLearned`, `hintsRejected`, `endpointsSuppressed`, `suppressedRoutesSkipped`, `metadataRefreshes`, `metadataRefreshesCoalesced`, `metadataRefreshFailures`), without a `reason` breakdown. `client.router` is `null` when the client uses `roundRobin`.
+The TypeScript client publishes no meter. For diagnostics, `client.router?.metrics` contains in-process counters with the same meanings (`cacheHits`, `cacheMisses`, `metadataHits`, `hintsLearned`, `hintsRejected`, `endpointsSuppressed`, `suppressedRoutesSkipped`, `metadataRefreshes`, `metadataRefreshesCoalesced`, `metadataRefreshFailures`). They don't have a `reason` breakdown. `client.router` is `null` when the client uses `roundRobin`.
 
 ## Measured Effect
 
-On a local three-node cluster with cleartext gRPC, in-memory storage, 12 partitions, 2,000 hot keys, and 64 concurrent `get` workers, learned routing reached 116,808 requests per second. The same benchmark with round-robin endpoint selection reached 72,188 requests per second, so removing the extra forwarding hop improved this read-heavy workload by about 62%.
+In one local test, learned routing reached 116,808 requests per second. The same benchmark with round-robin endpoint selection reached 72,188 requests per second. This means that the removal of the extra forwarding hop improved this read-heavy workload by about 62%.
 
-Treat this as a concrete example, not a guaranteed ceiling. The benefit is largest when operations repeat resources and the client can reuse learned routes. Workloads dominated by writes still pay the Raft replication cost, and very large key spaces may need `Metadata` mode or a larger `RouteCacheCapacity` to keep hit rates high.
+| Setting | Value |
+|---------|-------|
+| Cluster | Three local nodes |
+| Transport | Cleartext gRPC |
+| Storage | In memory |
+| Partitions | 12 |
+| Workload | 2,000 hot keys, 64 concurrent `get` workers |
+
+Treat this as a concrete example. It isn't a guaranteed ceiling. The benefit is largest when operations repeat resources and the client can reuse learned routes. Workloads dominated by writes pay the Raft replication cost as usual, and very large key spaces may need `Metadata` mode or a larger `RouteCacheCapacity` to keep hit rates high.
 
 ## Rollout
 

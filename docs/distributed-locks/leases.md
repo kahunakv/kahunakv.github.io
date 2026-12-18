@@ -93,7 +93,7 @@ for (const batch of batches) {
 }
 ```
 
-`extend` resolves to `{ extended, fencingToken }` when it succeeds. When the lock is lost it rejects with a `KahunaError` whose code is `lockDoesNotExist` (the lease expired) or `invalidOwner` (another owner holds it).
+`extend` resolves to `{ extended, fencingToken }` when it succeeds. When the lock is lost, the promise is rejected with a `KahunaError` whose code is `lockDoesNotExist` (the lease expired) or `invalidOwner` (the lock has another owner).
 
 </TabItem>
 </Tabs>
@@ -102,7 +102,7 @@ If a single step can take longer than the lease, extend from a background timer 
 
 ## Leases During a Leader Change
 
-What happens to a held lease when a node fails depends on the lock's [durability level](/docs/architecture/durability-levels/):
+What happens to a held lease when a node fails depends on the lock's [durability level](/docs/architecture/durability-levels/).
 
-- **Persistent lock:** the owner, the fencing token, and the lease's expiry time are replicated through [Raft](/docs/glossary/#raft) with every acquire and extend. After a leader change, the new [partition](/docs/glossary/#partition) leader enforces the same expiry, so the owner keeps the lock and can extend it. The lease keeps running during the election, so an owner whose lease ends meanwhile loses the lock as usual.
-- **Ephemeral lock:** the lock lives only in the partition leader's memory. A node restart or a leader change loses it, so another worker can acquire it before the lease would have ended, and the fencing token count restarts at `0`. An ephemeral lock entry can also be [evicted from memory](/docs/architecture/keys-eviction/#locks-and-sequences) when it has not been used for `--cache-entry-ttl` (default 1800 seconds) and its lock actor holds 200 or more entries, even if its lease has not ended. Extend an ephemeral lock more often than that.
+- **Persistent lock:** the owner and the fencing token are replicated through [Raft](/docs/glossary/#raft) on each acquire and extend, together with the lease's expiry time. After a leader change, the new [partition](/docs/glossary/#partition) leader enforces the same expiry. This means that the lock has the same owner after the change, and the owner can extend it. The lease continues to count down during the election. An owner whose lease ends during the election will lose the lock as usual.
+- **Ephemeral lock:** the lock is stored only in the partition leader's memory. A node restart or a leader change loses it. This means that another worker can acquire the lock before the lease would have ended. The fencing token count also restarts at `0`. An ephemeral lock entry can also be [evicted from memory](/docs/architecture/keys-eviction/#locks-and-sequences) when it isn't used for `--cache-entry-ttl` (default 1800 seconds) and its lock actor has 200 or more entries, even if its lease hasn't ended. Extend an ephemeral lock more often than that.

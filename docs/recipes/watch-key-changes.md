@@ -3,29 +3,29 @@ import TabItem from '@theme/TabItem';
 
 # Watch Key Changes
 
-When a service caches a feature flag, polling Kahuna adds read traffic and delays updates. A watch tells the service when a persistent key changes, so it can read the current value and refresh its local copy. You can watch one key, a prefix, or a key range.
+When a service caches a feature flag, polling Kahuna adds read traffic and delays updates. A watch tells the service when a persistent key changes. The service can then read the current value and refresh its local copy. A watch can cover one key or a key prefix. It can also cover a key range.
 
 ## Try a Watch
 
-In one `kahuna-cli` session, watch the configuration prefix:
+In one `kahuna-cli` session, watch the configuration prefix.
 
 ```text
 kahuna-cli> watch config/prod/search/ keys-only
 ```
 
-In another session, change a flag:
+In another session, change a flag.
 
 ```kahuna
 set `config/prod/search/enable-new-ranking` "true"
 ```
 
-The first session prints a `set` event with the key and revision. `keys-only` omits value bytes; leave it off when your consumer needs the new value. The CLI `watch` command watches a **prefix**, so it also reports changes to other keys under `config/prod/search/`.
+The first session prints a `set` event with the key and revision. `keys-only` omits value bytes; leave it off when your consumer needs the new value. The CLI `watch` command watches a **prefix**. This means that it also prints changes to other keys under `config/prod/search/`.
 
 For a terminal command, use `kahuna-cli --watch config/prod/search/ --watch-keys-only`. Press Ctrl+C to close the watch.
 
 ## Keep One Flag Current
 
-Open the watch **before** reading the initial value. Once the opening call returns, it has registered the scope on every relevant [partition](/docs/glossary/#partition). A write during the first read will also be queued as an event. Re-reading on each event makes duplicate deliveries harmless.
+Open the watch **before** you read the initial value. When the opening call returns, the scope is registered on all relevant [partitions](/docs/glossary/#partition). A write during the first read will also be queued as an event. A new read on each event makes duplicate deliveries harmless.
 
 <Tabs groupId="client-examples">
 <TabItem value="dotnet" label=".NET">
@@ -107,10 +107,10 @@ async function watchFlag(client: KahunaClient, signal: AbortSignal): Promise<voi
 </TabItem>
 </Tabs>
 
-Replace the log statement with an update to your application's local configuration. The loop registers a new watch and refreshes after a terminal frame, including buffer overflow, disconnection, or a partition move. Add retry and backoff around the watch opening call for transient failures in a long-running service.
+Replace the log statement with an update to your application's local configuration. The loop registers a new watch and refreshes after a terminal frame. A terminal frame can come from a buffer overflow or a disconnection, or from a partition move. Add retry and backoff around the watch opening call for transient failures in a long-running service.
 
 ## Reopen Before You Refresh
 
-A terminal frame means the stream may have missed changes. The loop opens another watch before re-reading the flag, so changes during that read are queued for the new watch. Re-reading after every event also handles duplicate deliveries. This pattern keeps a local copy current; a consumer that must process every mutation needs resume cursors and retained history.
+A terminal frame means that the stream may have missed changes. The loop opens another watch before it reads the flag again. This means that changes during that read are queued for the new watch. With this pattern, the local copy is current. A consumer that must process all mutations needs resume cursors and retained history.
 
-See [Watch Persistent Key Changes](/docs/distributed-keyvalue-store/watches/) for scopes, event fields, delivery, resume, and limits. See [Feature Flags and Configuration](/docs/recipes/feature-flags/) for safely updating flags.
+For details such as event fields and resume, see [Watch Persistent Key Changes](/docs/distributed-keyvalue-store/watches/). For safe flag updates, see [Feature Flags and Configuration](/docs/recipes/feature-flags/).

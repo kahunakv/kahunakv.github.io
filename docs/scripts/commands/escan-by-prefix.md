@@ -2,7 +2,7 @@
 
 Returns the key/value pairs with **ephemeral** durability whose keys start with a given prefix, wherever they live in the cluster. Ephemeral keys live only in the partition leader's memory and are lost on a node restart or a leader change; see [Durability Levels](/docs/architecture/durability-levels/).
 
-Use it when the keys you want can belong to more than one [bucket](/docs/glossary/#bucket). Because a scan can visit several [partitions](/docs/glossary/#partition), it costs more than [`eget by bucket`](/docs/scripts/commands/eget-by-bucket/), which reads one. Results are capped, so use it for small, bounded prefixes. For persistent keys, use [`scan by prefix`](/docs/scripts/commands/scan-by-prefix/).
+Use it when the keys you want can belong to more than one [bucket](/docs/glossary/#bucket). Because a scan can visit several [partitions](/docs/glossary/#partition), it costs more than [`eget by bucket`](/docs/scripts/commands/eget-by-bucket/), which reads one. Results are capped. For this reason, use it for small, bounded prefixes. For persistent keys, use [`scan by prefix`](/docs/scripts/commands/scan-by-prefix/).
 
 ## Syntax
 
@@ -38,7 +38,7 @@ r0 cache/product/2 ready
 
 ### Assigning Results
 
-Inside a top-level script, assign the command to a variable with `let`. The variable receives an array of the returned values.
+In a top-level script, assign the command to a variable with `let`. The variable receives an array of the returned values.
 
 ```kahuna
 let products = escan by prefix `cache/product`
@@ -47,7 +47,7 @@ return count(products)
 
 ## Reading Past Versions
 
-`escan by prefix` also supports [snapshot reads](/docs/glossary/#snapshot) with `as of` ([timestamp format](/docs/scripts/commands/get/#get-as-of-timestamp)):
+`escan by prefix` also supports [snapshot reads](/docs/glossary/#snapshot) with `as of` ([timestamp format](/docs/scripts/commands/get/#get-as-of-timestamp)).
 
 ```kahuna
 escan by prefix `cache/product` as of 1718392012345
@@ -55,9 +55,9 @@ escan by prefix `cache/product` as of 1718392012345
 
 This returns only the ephemeral keys that were visible under that prefix at the requested snapshot time.
 
-If a key already existed at that time and was updated or deleted later, the snapshot still returns the older visible value from the requested time. Keys created after that time are not returned.
+If a key already existed at that time and was updated or deleted later, the snapshot returns the older visible value from the requested time. Keys created after that time are not returned.
 
-Without `as of`, `escan by prefix` reads the current committed view for each page instead of pinning a historical read timestamp.
+If you don't use `as of`, `escan by prefix` reads the current committed view for each page. It doesn't pin a historical read timestamp.
 
 ## Checking the Result
 
@@ -65,7 +65,7 @@ Use `if not found then ... end` to test whether the last read returned an empty 
 
 ## Transactions
 
-`escan by prefix` is not allowed inside `begin ... end`. It scans across the cluster and does not carry a transaction identity or prefix lock. For transactional prefix reads, use [`eget by bucket`](/docs/scripts/commands/eget-by-bucket/) so Kahuna can route the read to one partition, include the transaction's own writes, and record the read set.
+`escan by prefix` isn't allowed in `begin ... end`. It scans across the cluster, and it doesn't carry a transaction identity or prefix lock. For transactional prefix reads, use [`eget by bucket`](/docs/scripts/commands/eget-by-bucket/) so Kahuna can route the read to one partition, include the transaction's own writes, and record the read set.
 
 ## Notes
 
@@ -73,4 +73,4 @@ Ephemeral keys can also expire or be evicted under memory pressure. Prefer `eget
 
 The command returns the matching set in one response and is capped at `4096` entries. Use paginated range reads from the .NET or TypeScript client for large or unbounded ordered scans.
 
-Over a key space that uses [key-range routing](/docs/glossary/#key-space-and-key-range-routing), the scan reads one page at a time. If a page keeps hitting a range that is moving, a leadership change, or a transaction that has not finished yet, Kahuna stops after a bounded number of retries and returns a retryable error instead of scanning forever. Retry the command after a short backoff.
+Over a key space that uses [key-range routing](/docs/glossary/#key-space-and-key-range-routing), the scan reads one page at a time. A page can meet a moving range or a leadership change again and again, or a transaction that isn't finished. In this case, the scan stops after a bounded number of retries and returns a retryable error. It doesn't scan forever. Retry the command after a short backoff.
