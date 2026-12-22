@@ -11,8 +11,8 @@
 
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
-<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.43a48df3.js" defer="defer"></script>
+<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
+<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
 <script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
 </head>
 <body>
@@ -24,6 +24,7 @@
 <p>The gain is lower latency and less work on the cluster. A request that goes straight to the partition leader skips one network hop between nodes, and nodes spend less effort forwarding traffic. Most applications get this benefit, and they don&#x27;t need a change. The default <code>Auto</code> mode turns on learned routing when the client has several endpoints. Change the mode only to turn routing off (<code>RoundRobin</code>), or to route the first request for a resource directly (<code>Metadata</code>).</p>
 <p>Routing is advisory. When the request arrives, the server resolves the target again. It checks that the key&#x27;s range didn&#x27;t split or move since the route was learned, and it verifies leadership. A stale route costs a forward or retry, not a wrong result.</p>
 <!-- -->
+<p>With several configured endpoints, the .NET client can also switch nodes after a connection failure. For retry budgets and the operations that can be repeated after an uncertain response, see <a class="" href="/docs/dotnet-client/#automatic-retries">Automatic Retries</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="modes">Modes<a href="#modes" class="hash-link" aria-label="Direct link to Modes" title="Direct link to Modes" translate="no">​</a></h2>
 <p>Set <code>KahunaOptions.Routing</code> in .NET or <code>routing</code> in TypeScript.</p>
 <table><thead><tr><th>Mode (.NET / TypeScript)</th><th>Behavior</th></tr></thead><tbody><tr><td><code>Auto</code> / <code>&quot;auto&quot;</code></td><td>Default. Uses <code>Learned</code> when the client has several endpoints and <code>RoundRobin</code> when it has one.</td></tr><tr><td><code>RoundRobin</code> / <code>&quot;roundRobin&quot;</code></td><td>Rotates over configured endpoints. It doesn&#x27;t learn routes.</td></tr><tr><td><code>Learned</code> / <code>&quot;learned&quot;</code></td><td>Reuses the endpoint reported by a previous response for the same resource. Unknown resources fall back to round-robin selection.</td></tr><tr><td><code>Metadata</code> / <code>&quot;metadata&quot;</code></td><td>Uses learned routes and also reads cluster routing metadata so unseen resources can route directly.</td></tr></tbody></table>

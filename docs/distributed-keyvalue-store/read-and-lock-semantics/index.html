@@ -11,8 +11,8 @@
 
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
-<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.43a48df3.js" defer="defer"></script>
+<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
+<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
 <script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
 </head>
 <body>
@@ -149,6 +149,7 @@ identity; see the coordinator guide for session and operation deduplication limi
 <p>The edge cases on this page are covered by regression tests in <code>Kahuna.Server.Tests</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="detecting-locks-lost-during-failover">Detecting Locks Lost During Failover<a href="#detecting-locks-lost-during-failover" class="hash-link" aria-label="Direct link to Detecting Locks Lost During Failover" title="Direct link to Detecting Locks Lost During Failover" translate="no">​</a></h2>
 <p>A lock grant carries the partition and Raft term in which it was issued. The coordinator stores the first grant term for each partition. A later grant or renewal under another term records lost exclusion. It doesn&#x27;t silently replace that evidence.</p>
+<p>In a key space split across partitions, a leadership change drops only the range locks granted by the partition that changed leaders. Range locks from other partitions remain valid under their own leadership terms.</p>
 <p>Commit checks that each recorded grant routes to the same partition, and that its confirmed leader leads under the grant&#x27;s term. This check also applies to read-only transactions. An interactive commit returns terminal <code>Aborted</code> and a <code>Lost lock: …</code> reason if the term changed or the range moved. The same result occurs if leadership can&#x27;t be confirmed after bounded attempts. A self-contained script instead returns <code>MustRetry</code> with the reason so the client can rerun it as a new transaction; real conflicts remain <code>Aborted</code>. Start a new transaction and repeat its reads and computation; reacquiring a lock cannot make the earlier computation safe.</p>
 <p>In this example, an interactive session loses its lock in a failover. Its commit is refused, even after it renews the lock.</p>
 <!-- -->

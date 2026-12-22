@@ -546,7 +546,7 @@
 <li class=""><strong>Replication factor</strong> with zone-aware placement, per-partition overrides, and automatic rebalancing</li>
 <li class=""><strong>Backups and point-in-time recovery</strong></li>
 <li class=""><strong>Embedded node</strong> for integration tests and applications that need the transaction engine without the server</li>
-<li class=""><strong>Jepsen-tested</strong> across key/value, lock, transaction, sequencer, and membership workloads</li>
+<li class=""><strong>Tested with Jepsen tools</strong> across key/value, lock, transaction, sequencer, and membership workloads</li>
 <li class=""><strong>.NET and TypeScript clients</strong>, REST, gRPC, and CLI interfaces</li>
 <li class=""><strong>MIT license</strong></li>
 </ul>

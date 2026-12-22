@@ -11,8 +11,8 @@
 
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
-<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.43a48df3.js" defer="defer"></script>
+<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
+<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
 <script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
 </head>
 <body>
@@ -138,7 +138,7 @@
 <p>Backup artifacts contain the physical storage checkpoint and committed WAL segments. Treat the backup directory as sensitive production data.</p>
 <ul>
 <li class="">Kahuna creates backup directories with restrictive permissions where the platform supports it.</li>
-<li class="">On startup, an unsafe backup root is refused (<code>InsecureRoot</code>). An unsafe root is a symlink, or a group-writable or world-writable directory on POSIX.</li>
+<li class="">Directory permissions are checked at startup. Backup, restore and garbage collection recheck the backup and configured scratch directories before operating. A symlink or a group-writable or world-writable POSIX directory returns <code>InsecureRoot</code>. The server log identifies the path and permissions. Correct the directory and retry while the server is running.</li>
 <li class="">Set the same <code>--pitr-backup-cluster-id</code> on all nodes. Kahuna stamps it into manifests. Artifacts from another cluster can&#x27;t be chained or restored.</li>
 <li class=""><code>--pitr-backup-mac-key-file</code> enables HMAC-SHA-256 authentication of the manifest metadata before restore, for example identity and coverage. Store the key outside <code>BackupDir</code>, and restrict it to the server user. Deploy the same key contents to all nodes.</li>
 <li class="">Backup artifacts are not encrypted by Kahuna. Put <code>BackupDir</code> on an encrypted volume or an encrypted object-store mount when backups contain sensitive data.</li>

@@ -11,8 +11,8 @@
 
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
-<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.740b9062.css">
-<script src="/assets/js/runtime~main.43a48df3.js" defer="defer"></script>
+<meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
+<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
 <script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
 </head>
 <body>
@@ -46,7 +46,7 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="listener-behavior">Listener Behavior<a href="#listener-behavior" class="hash-link" aria-label="Direct link to Listener Behavior" title="Direct link to Listener Behavior" translate="no">​</a></h2>
 <p>When <code>MutualTls</code> is enabled, the node splits its HTTPS ports. One port is a cluster listener for peers, and the other ports are application listeners for clients.</p>
 <!-- -->
-<table><thead><tr><th>Listener</th><th>Behavior</th></tr></thead><tbody><tr><td>HTTPS port equal to <code>--raft-port</code></td><td>Cluster listener. Requires client certificates from peers.</td></tr><tr><td>Other <code>--https-ports</code></td><td>Application listeners. Server TLS only.</td></tr><tr><td><code>--http-ports</code></td><td>Not bound unless <code>--allow-plaintext-listener</code> is set.</td></tr><tr><td><code>--grpc-cleartext-ports</code></td><td>Not bound unless <code>--allow-plaintext-listener</code> is set.</td></tr></tbody></table>
+<table><thead><tr><th>Listener</th><th>Behavior</th></tr></thead><tbody><tr><td>HTTPS port equal to <code>--raft-port</code></td><td>Cluster listener. Requires client certificates from peers.</td></tr><tr><td>Other <code>--https-ports</code></td><td>Application listeners. Server TLS only.</td></tr><tr><td><code>--http-ports</code></td><td>Not bound unless <code>--allow-plaintext-listener</code> is set.</td></tr><tr><td><code>--grpc-cleartext-ports</code></td><td>Not bound unless <code>--allow-plaintext-listener</code> is set.</td></tr><tr><td><code>--native-ports</code></td><td>Application listeners. Server TLS only.</td></tr><tr><td><code>--native-cleartext-ports</code></td><td>Bound only with <code>--allow-plaintext-listener</code> when a certificate is configured.</td></tr></tbody></table>
 <p>Kahuna also stops binding cleartext listeners whenever an HTTPS certificate is configured, unless <code>--allow-plaintext-listener</code> is set. This applies outside <code>MutualTls</code> too.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="routing-hints">Routing Hints<a href="#routing-hints" class="hash-link" aria-label="Direct link to Routing Hints" title="Direct link to Routing Hints" translate="no">​</a></h2>
 <p><a class="" href="/docs/client-routing/">Routing hints</a> are advisory endpoints that servers return in responses. Clients use them to call the node that owns a key directly. Hints should advertise application endpoints that clients can reach. Don&#x27;t advertise the mTLS cluster listener.</p>
