@@ -10,7 +10,7 @@ That remaining work is called **settlement**. This page explains what it does, w
 |---|---|
 | **Participant** | A partition that contains keys modified by the transaction. A transaction can have several participants. |
 | **Prepared intent** | A replicated record containing a proposed key change and its transaction identity. It preserves the value while the participant waits for the transaction's decision. Preparation alone does not mean commit. |
-| **Canonical decision** | The authoritative transaction record. It changes from `Undecided` to `Commit` or `Abort`; participants follow that outcome. |
+| **Canonical decision** | The final `Commit` or `Abort` recorded at the anchor. Participants use it to resolve their prepared intents. |
 | **Materialization** | Installing the change of a committed intent into the normal key/value projection, for example a value or a deletion. A projection is the state used to serve ordinary key/value operations. |
 | **Settlement** | Finishing participant work from the decision and removing prepared intents. On commit, the values must be installed before their intents are removed. On abort, the proposed changes are discarded. |
 | **Replica and Raft log** | A replica stores a partition's replicated state. Raft orders the records that replicas apply. A log index identifies a position in that ordered history. |
@@ -30,7 +30,7 @@ Commit doesn't wait for all backend rows to be flushed. Recovery relies on the r
 
 ## Walk Through a Committed Transaction
 
-Suppose a persistent transaction changes Alice's balance from 100 to 90 and Bob's from 50 to 60. Both participants prepare their proposed values, then the coordinator establishes the canonical `Commit` decision.
+Suppose a persistent transaction using two-phase commit changes Alice's balance from 100 to 90 and Bob's from 50 to 60. Both participants prepare their proposed values, then the coordinator establishes the canonical `Commit` decision.
 
 | Moment | Where the new values are | What it means for the caller |
 |---|---|---|
@@ -54,6 +54,8 @@ flowchart TD
 ```
 
 This shows the logical order. The installation and removal records differ between the default and opt-in paths described below. Backend flushing is asynchronous and can already be in progress during settlement.
+
+With [staged commit across partitions](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions), the coordinator can return success before it records `Commit`. Settlement waits for that record. An immediate read can also wait or return `MustRetry`.
 
 ## Choosing Settlement Behavior
 
@@ -143,6 +145,7 @@ A settled intent whose row waits for flush is retained for restart replay and in
 
 | Situation | Recovery behavior |
 |---|---|
+| Coordinator stops after acknowledging a staged commit but before recording `Commit` | Recovery verifies acceptance of all listed prepares and records the commit. The deadline alone can't abort the transfer. |
 | Crash after canonical commit, before settlement | The committed prepared intents remain for the recovery sweep to install and settle. The crash does not turn the commit into an abort. |
 | Leadership changes while settlement is pending | The new leader checks inherited intents and settles those whose records have a terminal decision. Undecided records retain their decision deadline. |
 | Rows installed, but not yet flushed | Retained settled intents and protected log history provide reconstruction state until the durability requirements are met. |
@@ -155,7 +158,7 @@ Settlement is **idempotent**: repeating it for the same intent does not create a
 
 PITR expands a materializing resolve using its replayed prepare or the full backup's verified `intent_frontier.pb`. Recognized duplicate references after settlement are skipped; missing unknown sources fail restore closed. See [Prepared-Intent Frontier](/docs/backups-and-point-in-time-recovery/#prepared-intent-frontier-and-reader-compatibility). It filters the resulting row by the transaction's **commit HLC**. It doesn't use the time when settlement happened. For example, if a transaction commits before the restore target and settles afterward, settlement's later execution time does not change the committed value's logical timestamp.
 
-A recent duplicate settlement is tolerated. If a materializing resolve has neither a replayed prepare nor recognized duplicate history, restore **fails closed**. It returns a failure, and a committed value isn't omitted silently. See [Backups and Point-in-Time Recovery](/docs/backups-and-point-in-time-recovery/) for backup cuts and restore constraints.
+The backup chain must reach the record that installs the value. If it ends after a staged prepare but before settlement, restore leaves the previous value in place. Include the [later incremental containing settlement](/docs/backups-and-point-in-time-recovery/#what-a-restore-includes) to recover that change.
 
 ## Rolling upgrades
 
@@ -166,6 +169,7 @@ A producer is a node writing an encoding into the log; a reader is a replica or 
 | Upgrade from builds that don't support by-reference materialization | Set `DurableMaterializeByReference = false` so producers keep writing value-carrying materialization records. | Enable by-reference materialization if desired. |
 | Upgrade from a build older than 1.10.1 | Set `DurableMaterializeOnResolve = false` on all nodes. | Restore the default after all replicas and replay/restore tools support materializing resolves. |
 | Enable the single-entry bundle | Keep `DurableOnePhaseBundleEntry = false`. | Enable it after upgrading all nodes to a build that applies the entry. Older nodes skip it. |
+| Enable staged commit | Keep `DurableStagedCommit = false`. An older replica could abort an acknowledged transfer. | Enable [apply-time validation](/docs/internals/transaction-lifecycle/#one-phase-apply-time-validation) and deferred settlement before turning on staged commit. |
 | Enable apply-time validation | Keep `OnePhaseApplyTimeValidation = false`. | Enable it after all nodes support the committed-head ledger. Match the ledger retention settings across replicas. See [Apply-Time Validation](/docs/internals/transaction-lifecycle/#one-phase-apply-time-validation). |
 
 An older node can interpret a materializing resolve as ordinary settlement. It then removes the intent, **and it doesn't install the value**. That causes silent data loss on that replica. This is why enabling the producer option must come after upgrading the readers.

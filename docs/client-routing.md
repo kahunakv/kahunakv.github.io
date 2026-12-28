@@ -25,6 +25,8 @@ sequenceDiagram
     Note over C,N2: If the route goes stale, the server forwards or returns MustRetry
 ```
 
+With several configured endpoints, the .NET client can also switch nodes after a connection failure. For retry budgets and the operations that can be repeated after an uncertain response, see [Automatic Retries](/docs/dotnet-client/#automatic-retries).
+
 ## Modes
 
 Set `KahunaOptions.Routing` in .NET or `routing` in TypeScript.
@@ -185,6 +187,19 @@ The current hash algorithm identifier is `kahuna.placement-group-jump-xxh32-v1`.
 The metadata read is not on the critical path of an operation. If no usable map is available, the operation goes out through learned routing or round-robin selection and the refreshed map helps later operations.
 
 Clients don't use metadata that they can't interpret exactly. Examples are unknown schema versions and unknown hash algorithms, and key-range gaps. In those cases, the client uses learned routing or round-robin selection. It doesn't guess.
+
+To compare two nodes, use [`kahuna-cli --cluster-routing`](/docs/kahuna-cli/#cluster-routing) or call `GetRoutingMetadata` from the .NET client. Inspecting the map works in any routing mode and doesn't change how subsequent requests are routed.
+
+```csharp
+var map = await client.GetRoutingMetadata(keySpace: "users", nodeUrl: "https://kahuna-1:8082");
+if (map.Initialized && map.Coherent)
+{
+    foreach (var leader in map.Leaders)
+        Console.WriteLine($"{leader.PartitionId} -> {leader.Endpoint}");
+}
+```
+
+A custom transport must implement `IKahunaRoutingTransport` for this call. Otherwise it throws `NotSupportedException`.
 
 ## Cache and Metrics
 

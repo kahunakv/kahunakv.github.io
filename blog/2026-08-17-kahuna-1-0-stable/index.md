@@ -81,7 +81,7 @@ This release is the line where Kahuna moves from "interesting project" to "you c
 - **Replication factor** with zone-aware placement, per-partition overrides, and automatic rebalancing
 - **Backups and point-in-time recovery**
 - **Embedded node** for integration tests and applications that need the transaction engine without the server
-- **Jepsen-tested** across key/value, lock, transaction, sequencer, and membership workloads
+- **Tested with Jepsen tools** across key/value, lock, transaction, sequencer, and membership workloads
 - **.NET and TypeScript clients**, REST, gRPC, and CLI interfaces
 - **MIT license**
 

@@ -25,6 +25,22 @@ A nonterminal page examines an extra key beyond the returned limit to determine 
 
 A null or absent observation means **unknown**. It doesn't mean zero. An older peer may not provide it, or a refusal may occur before a handler executes. Keep that distinction when comparing nodes during a rolling upgrade.
 
+## Blocked Scan Pages
+
+If a range scan exhausts its retries, the error can identify the first key that blocked the page and the transaction involved. In the server and embedded API, inspect `KeyValueGetByRangeResult.Blocker`. An older peer or a refusal before the node examines any keys can leave it unset.
+
+`kahuna.scan.pages_blocked_total` counts refused attempts on the serving node. A single page can increment the counter several times.
+
+| `rule` tag | What delayed the page |
+|---|---|
+| `replication_intent` | A direct write is being replicated. |
+| `claimed_intent` | A transaction has started committing a write that could affect this snapshot. |
+| `prepared_write_intent` | A prepared write has a commit timestamp at or before the snapshot. |
+| `undecided_intent` | The serving node hasn't learned the transaction's decision. |
+| `unflushed_history` | The page may need revisions awaiting a storage flush. |
+| `head_not_read` | A change during the read requires a fresh lookup. |
+| `read_refused` | The backend read queue couldn't take the page. No specific key blocked it. |
+
 ## Total a Streamed Scan
 
 An embedding host can supply a sink to `IKahuna.LocateAndScanRange` and read it after enumeration.

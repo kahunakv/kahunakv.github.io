@@ -1,5 +1,14 @@
 # What Kahuna Solves
 
+<iframe
+  src="https://www.youtube-nocookie.com/embed/dK_PYFZWeQ4"
+  title="What is Kahuna? Distributed locks and shared state for 24/7 apps"
+  style={{ width: '100%', aspectRatio: '16 / 9', border: 0 }}
+  loading="lazy"
+  allow="encrypted-media; picture-in-picture"
+  allowFullScreen
+/>
+
 Locks and counters built on Redis or Postgres work until a server fails or a request times out, or until the cluster resizes. Then a lock can have two owners after a failover, and a retried increment can give one order two numbers. Teams patch these gaps with their own glue code, and the cases they miss surface in production.
 
 Kahuna handles these cases on the server. This means that each application doesn't have to handle them. Kahuna is for systems that must stay consistent and online, such as fintech or reservation systems.
@@ -97,7 +106,7 @@ The three building blocks share replication and persistence, and the same client
 | REST, gRPC, CLI, and scripts | Applications and operators can choose the appropriate interface. |
 | Hash and key-range routing | Support both general coordination keys and ordered, scan-heavy key spaces. |
 | Cache-class speed for temporary state | A local memory [benchmark](/docs/benchmarking/#current-numbers) reached 211k requests per second for an atomic ephemeral rate-limit script, level with a same-machine Valkey Lua counter at 208k, and 705k point reads per second. |
-| Jepsen-tested correctness | Public Jepsen workloads test the three building blocks and interactive transactions under faults, with membership churn. |
+| Tested with Jepsen tools | Public Jepsen workloads test the three building blocks and interactive transactions under faults, with membership churn. |
 | MIT license | Use and modify Kahuna, and redistribute it, free of proprietary runtime fees. |
 
 ## Built to Stay Online

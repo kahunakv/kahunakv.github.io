@@ -59,6 +59,20 @@ Update deployment arguments that previously passed these as bare switches. Other
 
 Use `--grpc-cleartext-ports` for trusted local or private-network deployments that need h2c gRPC and want to avoid TLS overhead. Don't expose cleartext gRPC on untrusted networks, because client request payloads are unencrypted. If `--raft-grpc-scheme http://` points inter-node traffic at those ports, Raft and leader-forwarding payloads are also unencrypted.
 
+### Native Client Listeners
+
+The native listeners are opt-in TCP listeners for the [.NET client](/docs/dotnet-client/#transport). They carry client requests separately from node-to-node traffic.
+
+| Option | Description | Default |
+|---|---|---|
+| `--native-ports` | Native TLS ports. Requires `--https-certificate` and uses the HTTPS client certificate policy. | none |
+| `--native-cleartext-ports` | Native TCP ports for trusted local testing. Traffic is unencrypted and unauthenticated. With an HTTPS certificate, binding also requires `--allow-plaintext-listener`. | none |
+| `--advertised-native-endpoint` | Address clients dial, such as `tls://kahuna-1:8090`. Set it when clients reach the node through a mapped address or port. | derived |
+| `--native-max-requests-in-flight` | Outstanding requests per native connection. At the limit, the listener pauses reads until it sends replies. The minimum is 1. | `4096` |
+| `--native-idle-timeout-ms` | Milliseconds a native connection can remain idle before the server drains and closes it. `0` disables the idle limit. | `300000` |
+
+By default the advertised endpoint uses the first bound TLS native port, or the first bound cleartext native port. The host comes from `--advertised-client-endpoint` when set, otherwise `--raft-host`. If you supply a bare `host:port` override, it uses `tls://` when `--native-ports` is set and `tcp://` otherwise. The listeners count toward `--max-concurrent-connections`.
+
 ## Node Transport Security
 
 `MutualTls` authenticates node-to-node Raft traffic and Kahuna's internal forwarding calls, for example two-phase commit calls. `SharedSecret` protects Raft only.
@@ -220,6 +234,7 @@ Replication factor controls which nodes host each partition. `0` is the default 
 | `--sequencer-max-sequences-per-actor` | Maximum resident sequences per actor before least-recently-used sequence state is evicted. `0` is unbounded. | `10000` |
 | `--sequencer-block-lease` | Seconds a reserved sequence block may be served from memory before revalidating against the durable record. Safe sequence updates wait this long, and new allocations fail during the wait. `0` disables revalidation, and sequence updates then fail. | `5` |
 | `--background-writer-workers` | Number of background persistence writer workers. Values less than or equal to `0` are normalized to `1`. | `1` |
+| `--thread-pool-min-threads` | Minimum .NET thread pool worker count. `0` uses the runtime minimum, replacing the former fixed minimum of 256. Negative values and values refused by the runtime cause a startup error. | `0` |
 | `--backend-read-io-threads` | Threads in the dedicated Kahuna backend read pool, for point gets and scans, and other backend reads. Separate from the Raft WAL read pool. Must be positive. The node doesn't start with `0` or a negative value. | `8` |
 | `--backend-write-io-threads` | Dedicated Kahuna backend writer pool threads for background batch writes and pruning. The background writer submits all batches to a single queue. This means that writes happen one at a time, and values above `1` only add idle threads. Must be positive. The node doesn't start with `0` or a negative value. | `1` |
 | `--backend-read-queue-depth` | Per-partition pending queue depth for the backend read scheduler before reads receive retryable backpressure. | `4096` |
@@ -380,6 +395,7 @@ These options take an explicit `true` or `false` value. For upgrade requirements
 |---|---|---|
 | `--durable-materialize-on-resolve` | Install committed values when applying settlement. | `true` |
 | `--durable-merge-adjacent-settles` | Combine adjacent settlement requests in one scheduler batch into a log entry. | `false` |
+| `--durable-staged-commit` | Let eligible persistent transactions across partitions [commit in one durable round](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions). Requires `--one-phase-apply-time-validation true` and deferred settlement. Upgrade all replicas before enabling it. | `false` |
 | `--durable-one-phase-bundle-entry` | Encode an eligible one-phase commit as a single log entry. | `false` |
 | `--one-phase-apply-time-validation` | Validate point reads and write bases at apply time for eligible one-phase commits. | `false` |
 | `--lost-session-presumed-abort` | Let finalization record an abort in eligible [lost-session cases](/docs/internals/transaction-lifecycle/#lost-session-resolution). Set to `false` on all nodes during a rolling upgrade from a build that lacks this option. | `true` |
@@ -423,6 +439,9 @@ These options bound retained durable two-phase-commit metadata. Terminal records
 | `--raft-http-auth-bearer-token` | Bearer token sent with Raft REST communication. | empty |
 | `--raft-http-timeout` | Raft REST request timeout in seconds. | `5` |
 | `--raft-http-version` | HTTP protocol version used by Raft REST communication. | `2.0` |
+| `--raft-max-clock-offset` | Maximum lead of a received timestamp over the node's wall clock, in milliseconds. Set the same value on all nodes. A positive limit must exceed `10000`. `0` disables the [clock offset limit](/docs/architecture/hybrid-logical-clocks/#clock-offset-limit). | `15000` |
+| `--raft-clock-offset-warn-threshold` | Log a warning when a peer's wall clock differs by more than this many milliseconds. `0` disables warnings and leaves the limit unchanged. | `500` |
+| `--raft-transport-send-timeout` | Milliseconds allowed for each peer gRPC send step. A timed-out write causes the channel to be rebuilt and Raft can resend the message. The full send is bounded at three times this value. Keep a positive value above the peer channel’s 10-second connect budget. `0` disables the limits. | `15000` |
 | `--raft-grpc-scheme` | URL scheme prepended to bare peer endpoints when opening Raft gRPC channels. Kahuna inter-node gRPC forwarding uses the same scheme. This means that Raft traffic and leader-forwarded calls connect to peers consistently. Use `http://` only when peers advertise cleartext HTTP/2 ports. | `https://` |
 | `--raft-grpc-channels-per-node` | Pooled gRPC channels opened per peer. Values are clamped between `1` and `64`; each channel has a connection and handler for the process lifetime. | `4` |
 | `--raft-grpc-enable-multiple-http2-connections` | Allow each pooled gRPC channel to open multiple HTTP/2 connections for additional concurrent streams. | disabled |

@@ -109,6 +109,8 @@ The log needed for replay can be compacted. A history hold pins a partition's lo
 
 ## Buffer and Connection Limits
 
+Replay preserves the live order of changes to each key. A full output buffer makes replay wait for the consumer. Changes waiting for a pending transaction to resolve have a separate bound, the same limit as live frames queued during replay. Exceeding it ends the watch with `Lagged(Overflow)`.
+
 A watch can overflow its frame capacity or byte limit. It can also be ended because aggregate node buffering is too large. The per-watch byte default is 64 MiB; `--watch-max-buffered-bytes-per-node` defaults to **1 GiB** across all watches (`0` is unbounded). When a frame would exceed the node budget, the broker ends the watch currently buffering the most with `Lagged(Overflow)`, which may be a different watch from the one receiving that frame. Replay buffers and frames waiting behind pending intents count too. These limits are buffer accounting limits. They aren't total process heap limits.
 
 Keep the aggregate budget above `--max-value-bytes`. `kahuna.kv.watch.node_budget_overflows_total` counts these terminations; they also appear in `kahuna.kv.watch.streams_lagged_total`. Refresh or resume through the usual [watch recovery flow](#when-a-watch-ends); increasing one watch's capacity does not bypass the node budget.

@@ -207,7 +207,24 @@ The table lists the key `KahunaOptions` fields.
 
 ## Transport
 
-The client uses gRPC by default. To use the REST API, pass a `RestCommunication` instance.
+The client uses gRPC by default. Starting with Kahuna 1.21.4, the optional native transport sends unary key/value, lock and sequence requests as binary frames over TCP. To try it, enable a [native listener](/docs/server-configuration/#native-client-listeners) on the server and select `KahunaTransport.Native`.
+
+```csharp
+using Kahuna.Client;
+
+using var client = new KahunaClient(
+    "https://localhost:8082",
+    options: new KahunaOptions { Transport = KahunaTransport.Native }
+);
+```
+
+Pass the node's gRPC URL. The client uses it to discover the native address advertised by the node. A node that advertises none is reached through gRPC, which lets you enable native listeners gradually. Watches, streamed scans, and administration calls continue to use gRPC. The client applies its TLS validation options to native TLS connections as well.
+
+`NativeConnectionsPerEndpoint` defaults to one. `NativeMaxRequestsInFlight` defaults to 4,096 per connection and is capped by the server's limit. `DefaultOperationTimeout` also applies to native requests that lack a caller cancellation token. Disposing the client closes the native transport it created. If you supply your own transport, dispose it yourself.
+
+### REST
+
+To use the REST API, pass a `RestCommunication` instance.
 
 ```csharp
 using Kahuna.Client;
@@ -226,11 +243,31 @@ var client = new KahunaClient(
 
 `RestCommunication` reads the TLS options (`AllowInsecureCertificateValidation`, `TrustedServerCertificateThumbprints`) from the options you pass to it. Those REST TLS settings are process-wide: the first non-default configuration wins.
 
-Both transports support all operations that this page describes, and they return the same per-value script result shape. They have a few differences.
+REST and gRPC return the same per-value script result shape. Their batch and connection behavior differs.
 
 - `GetManyKeyValues(...)` and `ExistsManyKeyValues(...)` work over both REST and gRPC. Over REST, a batch read that carries a transaction ID returns `InvalidInput`. That transport can't register the batch in the transaction's read set.
 - REST encodes the difference between a `null` payload and a zero-byte payload as JSON `null` versus an empty base64 string. gRPC uses bytes-field presence.
-- These options apply only to the gRPC transport: `GrpcChannelPoolSize`, `GrpcRequestFrames`, `DefaultOperationTimeout`, the batch coalescing options.
+- The gRPC channel pool, request frames, and batch coalescing settings are unavailable in REST. REST uses its own request timeout behavior.
+
+## Automatic Retries
+
+Starting with `Kahuna.Client` 1.21.5, the SDK automatically retries eligible requests during elections and outages. Give it reachable URLs for multiple nodes to let requests fail over. When the client can tell a supported request never reached the server, for example after a connection refusal, it tries another endpoint immediately. After supported operations return `MustRetry` or `WaitingForReplication`, the client backs off with jitter and tries again.
+
+| Setting | Default | Effect |
+|---|---|---|
+| `RetryTimeout` | 30 seconds | Budget for waiting between attempts, starting at the first retryable failure that requires a wait. If all endpoints are unreachable, the client stops waiting after up to five seconds. Set it to zero to skip waits while allowing immediate endpoint failover. |
+| `RoutingEndpointCooldown` | 5 seconds | Time a failed endpoint is avoided while another endpoint is available. |
+| `DefaultOperationTimeout` | 30 seconds | Per-attempt timeout for batched gRPC and native calls when the caller supplies no cancellation token. |
+
+Pass a `CancellationToken` to bound the full call, including retry waits. Lock calls can also wait for an election within the transport. Cluster, range and backup administration calls are outside the automatic retry policy. [Watches](/docs/distributed-keyvalue-store/watches/) and [rate limiters](/docs/distributed-rate-limiting/) handle refusals through their own policies.
+
+### Requests with an Unknown Outcome
+
+A dropped connection can leave the outcome of a request unknown. The client can repeat standalone reads and distributed lock operations. Lock mutations carry the same owner token on retry. A streamed scan is retried only before it yields its first item. Sequence allocations can also be retried. Use an [idempotency key](/docs/distributed-sequencer/idempotency/) to recover the original allocation and avoid skipping values on a retry.
+
+The SDK surfaces ambiguous connection failures for key/value writes and scripts. It also surfaces them for sequence creation, updates and deletion. Check the current state before you repeat an uncertain write. A server response of `MustRetry` can also mean a forwarded write completed and its answer was lost. Retrying such a compare-and-set may return an unsuccessful comparison after the initial attempt already updated the value. Batch writes retry the individual items that returned a retryable response.
+
+Transaction-scoped operations can switch endpoints when the request was known to be unsent. If a commit or rollback has a durable record anchor, the client can also retry an ambiguous transport failure against that same decision. For retries of the application callback, see [Interactive Transactions](#interactive-transactions).
 
 ## Errors and Cancellation
 
@@ -289,7 +326,7 @@ public async Task UpdateBalance(KahunaClient client, string userId)
 }
 ```
 
-If you don't pass `wait` and `retry`, the call makes a single attempt and gives up immediately. `durability` defaults to `LockDurability.Persistent`. The lock state is committed by a [quorum](/docs/glossary/#quorum) (a majority) of the [partition](/docs/glossary/#partition)'s replicas. This means that it survives the loss of a minority of those replicas. See [durability levels](/docs/architecture/durability-levels/).
+If you omit `wait` and `retry`, the call returns when it finds the lock held by another owner. Transport and election retries still apply. `durability` defaults to `LockDurability.Persistent`. The lock state is committed by a [quorum](/docs/glossary/#quorum) (a majority) of the [partition](/docs/glossary/#partition)'s replicas. This means that it survives the loss of a minority of those replicas. See [durability levels](/docs/architecture/durability-levels/).
 
 Use `myLock.FencingToken` so that a client that lost its lease cannot overwrite newer work. The protected record stores the highest token it accepted, and the check and the write must happen in one step: reading the stored token in application code and saving afterwards leaves a gap in which another holder can write. When the protected record is stored in Kahuna, pass the token to a [Kahuna Script](/docs/scripts/) that compares and writes in one transaction.
 
@@ -401,7 +438,7 @@ await foreach (KahunaKeyValue item in client.ScanByRange(
 }
 ```
 
-`ScanByRange(...)` continues to fetch server-side pages behind the async sequence. When `snapshotMs` isn't zero, it preserves one historical snapshot. Large range scans can read keys that are only on disk, and the scanned keys aren't forced back into the in-memory cache. A page can return retryable state again and again, for example during a range move or for an undecided transaction [write intent](/docs/glossary/#write-intent). The scan then returns a retryable error. It doesn't scan forever. Back off briefly and retry.
+`ScanByRange(...)` follows the server cursor even if an intermediate page contains no live rows. For persistent keys, servers supporting `GetScanSnapshot` select [one timestamp across pages](/docs/distributed-keyvalue-store/key-range-sharding/#one-timestamp-across-pages). Pass a nonzero `snapshotMs` for a historical scan. Large range scans can read keys that are only on disk, and the scanned keys aren't forced back into the in-memory cache. A page can return retryable state again and again, for example during a range move or for an undecided transaction [write intent](/docs/glossary/#write-intent). The scan then returns a retryable error. It doesn't scan forever. Back off briefly and retry.
 
 A transaction session also exposes `GetByRange(...)`, which returns a `KeyValueGetByRangePageResult` and can take a range lock; see [ordered range reads in a transaction](/docs/distributed-keyvalue-store/transactions/#using-ordered-range-reads-in-a-transaction) and [Key-Range Sharding](/docs/distributed-keyvalue-store/key-range-sharding/).
 
@@ -511,7 +548,7 @@ Both `ExecuteKeyValueTransactionScript(..., priority: TransactionPriority.Backgr
 
 ## Interactive Transactions
 
-`StartTransactionSession` opens a `KahunaTransactionSession` for multi-key work written in C#, over gRPC or REST. `RetryableTransaction` starts a new transaction for each attempt. It retries the three retryable outcomes with a short jittered backoff: `Aborted`, `MustRetry`, `AlreadyLocked`.
+`StartTransactionSession` opens a `KahunaTransactionSession` for multi-key work written in C#, over gRPC or REST. `RetryableTransaction` starts a fresh transaction for each attempt. It gives up after ten `Aborted` or `AlreadyLocked` outcomes. It can also retry `MustRetry` and transport failures before commit, within `RetryTimeout`.
 
 ```csharp
 KahunaTransactionOptions txOptions = new()
@@ -535,7 +572,7 @@ await client.RetryableTransaction(txOptions, async (session, cancellationToken) 
 });
 ```
 
-Because `MustRetry` can represent an unknown commit outcome, use `RetryableTransaction` only for business operations safe to repeat. Retry an unresolved durable finalize with the same session identity.
+The callback can run more than once. Keep external side effects outside it. If a commit was attempted and the SDK cannot confirm rollback or abort, it surfaces the failure. Resolve an uncertain durable commit using the same session identity.
 
 Call `Commit` explicitly. Disposing a still-pending session rolls it back. This means that `await using` is a safety net for exceptions and early returns. After `Commit` or `Rollback` starts, don't send more reads or writes through the same session. The session exposes these properties for diagnostics: `Status`, `TransactionId`, `Handle`, `RecordAnchorKey`.
 

@@ -330,7 +330,7 @@ Related server flags: [Workers and Runtime](/docs/server-configuration/#workers-
 
 ### Durable Transactions
 
-Embedded hosts can use the same [finalization settings](/docs/server-configuration/#durable-transaction-finalization) as the server. Use `DurableMaterializeOnResolve`, `DurableMergeAdjacentSettles`, `DurableOnePhaseBundleEntry`, `OnePhaseApplyTimeValidation`, and `LostSessionPresumedAbort` on `EmbeddedKahunaOptions`.
+Use `EmbeddedKahunaOptions` to configure [durable transaction finalization](/docs/server-configuration/#durable-transaction-finalization). The same [upgrade requirements](/docs/internals/durable-settlement/#rolling-upgrades) apply to embedded replicas.
 
 Point set, delete, and extend through `IKahuna` return `KeyValueWriteAnswer`. Its `RecordAnchorKey` can be present after a registered persistent transaction write. The result still deconstructs into response type, revision, and last-modified timestamp. Rebuild integrations that implement `IKahuna` and update methods that declare the old tuple return type.
 
@@ -350,7 +350,8 @@ Related server flags: [Durable Transaction Retention](/docs/server-configuration
 | `DurableRecordRetentionFloor` | `90 seconds` | Minimum age below which terminal durable records aren't reclaimed early by size or heap-pressure budgets. |
 | `DurableMaintenanceInterval` | `5 seconds` | Tick interval for prepared-intent recovery and durable record-retention sweeps. `TimeSpan.Zero` uses `CollectionInterval`. |
 | `DurableRecordGcMaxPerPass` | `4096` | Maximum terminal transaction records reclaimed in one retention sweep batch. |
-| `DurableDeferredSettlement` | `true` | Return from durable commit once the canonical decision record is durable, then materialize values and settle intents in the background. Set `false` to await settlement inline. |
+| `DurableStagedCommit` | `false` | [Commit across partitions in one round](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions) when eligible. Requires `OnePhaseApplyTimeValidation` and `DurableDeferredSettlement`. Upgrade all replicas first. |
+| `DurableDeferredSettlement` | `true` | Allow a successful commit to return before the replicas install the values and remove prepared intents. |
 | `DurableMaterializeOnResolve` | `true` | Install values from local prepared intents during settlement apply, before removing them. Overrides by-reference materialization; enable only after all replicas support this encoding. See [Durable Settlement](/docs/internals/durable-settlement/). |
 | `DurableMaterializeByReference` | `true` | Materialize committed durable transactions with a value-free record that references the prepared intent already held by each replica. Set `false` only during mixed-version rollouts from builds that cannot apply `MaterializeIntent`. |
 | `DurablePreparedIntentMaxCount` | `500000` | Resident prepared-intent count bound for durable transactions. A non-positive value disables the count bound. |
@@ -507,6 +508,8 @@ Related server flags: [Raft Communication](/docs/server-configuration/#raft-comm
 | `HttpScheme` | `https://` | HTTP scheme used by Raft REST communication. |
 | `HttpAuthBearerToken` | empty | Bearer token sent with Raft REST communication. |
 | `TransportSecurity` | `null` | Optional node-to-node transport security options passed to Kommander. Embedded in-memory peers do not need it, but custom hosts that expose Kahuna gRPC services on a real transport use it for node-only trust checks. |
+| `RaftMaxClockOffset` | `null` | [Clock offset limit](/docs/architecture/hybrid-logical-clocks/#clock-offset-limit) as a `TimeSpan`. The default is 15 seconds. Use a value above 10 seconds or `TimeSpan.Zero` to disable the limit. |
+| `RaftClockOffsetWarnThreshold` | `null` | Warn about peer clock differences above this `TimeSpan` (500 ms by default). `TimeSpan.Zero` disables warnings. |
 | `HttpTimeout` | `5` | Raft REST request timeout in seconds. |
 | `HttpVersion` | `2.0` | HTTP protocol version used by Raft REST communication. |
 

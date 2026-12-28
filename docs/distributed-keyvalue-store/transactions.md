@@ -31,7 +31,9 @@ Client sessions and script transactions default to separate limits of 20,000 wri
 
 ## How Kahuna Executes Transactions
 
-Kahuna coordinates reads and writes across partition [leaders](/docs/glossary/#leader-follower-and-learner). For persistent keys, each partition stages the transaction's changes as replicated [write intents](/docs/glossary/#write-intent), and one commit-or-abort record (the [canonical decision](/docs/internals/transaction-lifecycle/#basic-concepts)) decides the outcome for all of them. Once that record says commit, the new values are visible, even if background cleanup (settlement) has not yet installed them as normal values. Ephemeral values, and transactions that mix persistent and ephemeral keys, do not have the same guarantees when a process is lost.
+For persistent keys, the partition [leaders](/docs/glossary/#leader-follower-and-learner) replicate the proposed changes as [write intents](/docs/glossary/#write-intent). By default, a transfer across partitions commits when the coordinator records one decision for all participants. Reads can see the new balances before background cleanup installs them in the key/value store.
+
+With [staged commit](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions) enabled, an eligible transfer can return `Committed` a round earlier. The replicated transaction record and all accepted prepares already establish the outcome. An immediate read may wait or return `MustRetry` until the decision is recorded. Retry the **read**. Repeating the transfer would pay twice.
 
 For interactive transactions, Kahuna uses a server-side **transaction coordinator**. The client has a session handle, but the server owns the authoritative working set. The working set contains confirmed reads and writes, with locks and cleanup state. Commit and rollback use that server-owned state. The client doesn't send a final list of touched keys.
 
@@ -153,7 +155,7 @@ Transaction locks are stored in the memory of the partition leader and have an e
 1. **Begin**: Kahuna assigns a transaction ID based on a [hybrid logical clock](/docs/glossary/#hybrid-logical-clock-hlc) (HLC) timestamp and creates a coordinator-owned session.
 2. **Read and write**: Operations run on the responsible partition leaders, and the server records each confirmed effect. A retried interactive operation carries the same operation ID. This means that it returns the original result and doesn't apply the mutation twice.
 3. **Validate**: Optimistic transactions, and transactions with read validation, re-check the keys they read and abort if one changed. They also abort if another transaction has a concurrent write intent on a key that was read but not written. This prevents write skew. Pessimistic transactions lock the data that they read ahead of time to avoid conflicts and phantoms.
-4. **Finalize**: The first commit or rollback, or the first close or cleanup attempt, closes the transaction to new operations and freezes its working set. Commit then applies the write set through [two-phase commit](/docs/glossary/#two-phase-commit-2pc). Rollback releases staged writes and locks, with the [MVCC](/docs/glossary/#mvcc) read entries.
+4. **Finalize**. Commit or rollback closes the transaction to new operations. The coordinator uses the confirmed changes to [select a commit path](/docs/internals/transaction-lifecycle/#commit-paths) or roll back the staged writes and release locks.
 
 See [Distributed Transactions](/docs/architecture/distributed-transactions/) for the design, and [Transaction Lifecycle](/docs/internals/transaction-lifecycle/) for the step-by-step mechanics.
 
@@ -176,6 +178,17 @@ flowchart TD
 - **`AdmissionRefused`** means the node did not start the transaction because its admission queue was full or the admission wait expired. Retrying is safe; back off first. See [Transaction Priority Admission](/docs/distributed-keyvalue-store/transaction-priority-admission/).
 
 A partition leader change can drop transaction locks, and reacquiring a lock cannot protect values read earlier. Commit then fails, and the unprotected work isn't committed. An interactive session returns `Aborted` with a `Lost lock: …` reason, and a self-contained script returns `MustRetry` so it can rerun as a new transaction. Detected data conflicts return `Aborted`, as usual. See [Detecting Locks Lost During Failover](/docs/distributed-keyvalue-store/read-and-lock-semantics/#detecting-locks-lost-during-failover) and [Staged Writes and Commit Probes](/docs/distributed-keyvalue-store/read-and-lock-semantics/#staged-writes-and-commit-probes).
+
+### Range Moves and Retries
+
+A split or merge briefly pauses writes to the affected keys. The refusal reason `RangeQuiesced` can accompany two different interactive commit results. Use the result to choose the retry.
+
+| Result | Next step |
+|---|---|
+| `MustRetry` | The move can finish before the commit starts, or the outcome may be unresolved. Back off and repeat commit with the same handle. |
+| `Aborted` | The move interrupted a commit already in progress. Start a new transaction and repeat the reads. |
+
+A commit that won the race returns `Committed`. A self-contained script whose attempt was aborted by the move returns `MustRetry` with `RangeQuiesced`. You can rerun that script.
 
 ### Recovering a Lost Session
 

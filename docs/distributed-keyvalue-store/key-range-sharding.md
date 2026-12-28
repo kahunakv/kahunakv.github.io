@@ -51,6 +51,27 @@ This gives Kahuna three things that hash routing can't provide.
 
 When a slice grows hot or large, Kahuna can split it into two smaller slices and move the upper half to a different partition while preserving key order. This is the model used by systems such as Spanner and CockroachDB.
 
+## Ordered Range Scans
+
+An ordered scan can read across a split in key order. In the example above, partition B starts at `users/0250`. A scan ending at that key includes it once if `endInclusive` is true. An exclusive end stops before it. A range lock uses the same boundary rule.
+
+For a full traversal, use [`ScanByRange` or `scanByRange`](/docs/distributed-keyvalue-store/api/). If you handle pages directly, **stop when `HasMore` is false**. A page can contain zero rows and a valid `NextCursor` after the server skips deleted keys. Pass the cursor back unchanged to resume after the last key examined. Using the last row returned can repeat work or miss the rest of the scan.
+
+### One Timestamp Across Pages
+
+Servers with `GetScanSnapshot` support select one timestamp for an ordered scan of persistent keys when you omit the read timestamp. The first page reads at that timestamp and the cursor carries it forward. For example, if a transfer updates two balances in different ranges, the scan sees both changes or neither. Starting a second scan selects a new timestamp.
+
+| Ranges covered | How the first page gets its timestamp |
+|---|---|
+| One | The leader selects a timestamp that covers the commits already applied on the partition. |
+| Several | The server asks the relevant leaders in parallel and takes the highest timestamp. This adds a round trip when leaders are remote. |
+
+If a leader can't confirm its leadership, the scan can return `MustRetry` even if page one would end before that leader's range. A first page can also wait up to one second for a commit that might affect its rows. For details, see [Blocked Scan Pages](/docs/internals/range-scan-observations/#blocked-scan-pages).
+
+A shared timestamp doesn't freeze writes. A concurrent write to a range the scan hasn't reached can appear if its commit timestamp falls at or below the selected time. For long scans, use an explicit timestamp and a [snapshot hold](/docs/distributed-keyvalue-store/snapshot-holds/) to protect the required history. Pruning can otherwise cause `SnapshotTooOld`.
+
+This automatic snapshot applies to ordered persistent range scans. Ephemeral scans and bucket reads across ranges can see different moments. Early builds of 1.23.0 lack `GetScanSnapshot`. During a rolling upgrade, a single leader lacking this call can cause a scan to read different ranges at different times. Verify support across the cluster before relying on the shared timestamp.
+
 ## Splits, Merges, and Fencing
 
 When a key-range space grows, Kahuna can split one range into two smaller ranges. When two neighboring ranges become too small, Kahuna can merge them.
@@ -91,9 +112,13 @@ sequenceDiagram
 
 This prevents writes from silently landing on stale partitions after a split or merge.
 
-Splits and merges also pause writes to the moving key interval during the copy and cutover window. Kahuna combines a range lock on the source partition with a replicated descriptor deadline. This means that writes that race with movement get a retryable refusal. `--range-move-quiesce-ttl` bounds this write fence (default 30 seconds, minimum 1 second). If a move uses up its quiesce window, cutover fails with `QuiesceExpired`. The move must retry. It must not route away from writes admitted after the fence expired.
+Splits and merges also pause writes to the moving key interval during the copy and cutover window. Kahuna combines a range lock on the source partition with a replicated descriptor deadline. New writes to that interval can return `MustRetry`. `--range-move-quiesce-ttl` bounds this write fence (default 30 seconds, minimum 1 second). If a move uses up its quiesce window, cutover fails with `QuiesceExpired`. The move must retry. It must not route away from writes admitted after the fence expired.
 
-A write racing a split or merge can receive a retryable error. Before settling transactions and completing the copy, the mover asks the source partition's leader to confirm quorum leadership, apply the quiescing range map, and drain previously dispatched writes. Failure to confirm within five seconds returns `QuiesceFailed` and leaves cutover for a retry. During a mixed-version upgrade, an older source that lacks this confirmation RPC uses the legacy path with a warning; a later leader change before that leader applies the map also remains a race window. Do not treat the quiesce check as an unconditional guarantee across those cases.
+Before completing the copy, the mover asks the source leader to confirm quorum leadership, apply the updated map and finish previously dispatched writes. Failure to confirm within five seconds returns `QuiesceFailed` and leaves cutover for a retry. An older source lacking this check logs a warning and uses the previous procedure. A leadership change during that window can leave a gap in protection.
+
+An interactive commit that arrives during the pause can return `MustRetry`. Retry with the same handle. If the pause interrupts a commit already in progress, the coordinator may need to abort it to let the copy proceed. See [Range Moves and Retries](/docs/distributed-keyvalue-store/transactions/#range-moves-and-retries).
+
+A copy that can't read a page within five seconds during the pause returns `TransferFailed`. The log can identify the blocking key and transaction, for example `ClaimedIntent on key 'users/0300'`.
 
 Committed data and transaction records are replicated to the destination before cutover, and so are prepared [write intents](/docs/glossary/#write-intent). The partition IDs that a merge retires aren't reused. The mechanics are in [Internals: Handoff and Retirement](#internals-handoff-and-retirement).
 

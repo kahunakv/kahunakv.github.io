@@ -156,7 +156,7 @@ In the robot capacity example, a pessimistic transaction has these steps.
 3. Acquire prefix locks for transactional bucket reads or range locks for bounded ordered reads when needed.
 4. Run script logic or client-side application logic against the read values.
 5. Create [write intents](/docs/glossary/#write-intent) for modified keys.
-6. Prepare all participants through [two-phase commit](/docs/glossary/#two-phase-commit-2pc).
+6. Prepare the participants using the selected [commit path](/docs/internals/transaction-lifecycle/#commit-paths).
 7. Commit all prepared participants.
 8. Release the locks.
 9. Release MVCC read entries and other cleanup state.
@@ -171,10 +171,8 @@ An optimistic transaction has different steps.
 2. Read keys through MVCC. Exclusive locks aren't acquired.
 3. Record the first observed revision for reads that need validation.
 4. Run script logic or client-side application logic.
-5. Validate that observed revisions have not changed.
-6. Check for concurrent write intents over keys that were read but not written.
-7. Create write intents for modified keys.
-8. Prepare and commit through two-phase commit.
+5. Create write intents for modified keys.
+6. Commit through the selected [commit path](/docs/internals/transaction-lifecycle/#commit-paths). Validation checks observed revisions and looks for concurrent write intents on keys the transaction read but didn't write.
 
 The concurrent write-intent check prevents write skew, where two transactions each read a key the other one changes and both commit based on stale reads. Simple revision checks can miss it.
 
@@ -219,7 +217,7 @@ A retryable failure releases the finalization slot for a later attempt, but it d
 
 ## Two-Phase Commit
 
-Kahuna uses two-phase commit across the modified participants.
+By default, a transaction that modifies persistent keys on different partitions uses two-phase commit.
 
 During persistent **prepare**, each participant checks the proposed mutation and replicates its prepared intent, preserving its value for recovery. Ephemeral prepares remain local memory state.
 
@@ -240,13 +238,15 @@ Persistent modifications enter the durable-intent commit path under both policie
 
 | Write set | `BestEffort` (default) | `Durable` |
 |---|---|---|
-| All persistent | Durable-intent two-phase commit with a canonical transaction record. Crash-atomic: recovery can finish materialization and settlement if the live coordinator disappears after durable finalization starts. | The same path. Also requires a record anchor and disables the single-key fast path for scripts. |
+| All persistent | The replicated record and prepared intents let recovery finish the transfer if the coordinator fails after commit. | The same path. Also requires a record anchor and disables the single-key fast path for scripts. |
 | All ephemeral | In-memory prepare and commit. Values can be lost on leadership or process loss. | Rejected. |
 | Mixed persistent and ephemeral | The ephemeral subset prepares before the persistent decision. That decision then drives its commit or rollback. This doesn't make the ephemeral subset crash-atomic. | Rejected. Ephemeral state can't survive process loss. |
 
 Use `Durable` when the server should enforce an all-persistent write set.
 
-Durable-intent finalization prepares the proposed values as replicated intents on all modified persistent partitions, validates the staged bases and the read set, and then compare-and-sets one canonical transaction record from `Undecided` to `Commit` or `Abort`. That record is the point of no return: once it moves to `Commit`, Kahuna must not report a definite abort. By default, commit returns once the record is durable; materialization and settlement run in the background, and reads that meet a committed-but-unsettled intent resolve it through the record. They don't serve a stale value. Eligible single-partition transactions can use a one-phase fast path.
+On the default two-phase path, the anchor records `Commit` after the participants prepare and validation succeeds. An eligible single-partition transaction can combine preparation and decision in one proposal. In both cases a reader can use the decision before settlement installs the values.
+
+For eligible transfers across partitions, [staged commit](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions) moves validation before preparation. The replicated `Staged` record and acceptance of all listed prepares establish commit together. The client can receive success before the final decision is written. Reads may wait for that decision.
 
 [Transaction Lifecycle](/docs/internals/transaction-lifecycle/) describes these parts of the protocol.
 
@@ -271,7 +271,7 @@ Durable mode protects the durable finalization path. It doesn't make the complet
 
 ## Durable Decision Recovery
 
-Each node executes prepared-intent recovery for the partitions that it leads. Recovery follows the canonical record: it materializes intents of committed transactions, discards intents of aborted ones, and leaves an undecided record alone until its decision deadline passes, after which it drives an idempotent presumed abort. It doesn't guess a final outcome while the record is undecided and its deadline hasn't passed. See [Recovery](/docs/internals/transaction-lifecycle/#recovery) for the full rules.
+Each participant leader installs committed changes and discards aborted ones. After the deadline, recovery can propose an abort for an `Undecided` record. A `Staged` record requires [evidence from the participants](/docs/internals/transaction-lifecycle/#recovering-a-staged-record) even after the deadline. For more information, see [Recovery](/docs/internals/transaction-lifecycle/#recovery).
 
 ## Abandoned Sessions and Reaping
 

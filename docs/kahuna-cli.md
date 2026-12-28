@@ -93,6 +93,7 @@ If you don't pass command-line parameters, `kahuna-cli` enters **interactive mod
 | `create-sequence`, `get-sequence`, `next-sequence`, `reserve-sequence`, `update-sequence`, `delete-sequence` | Sequencer commands. See [CLI interactive mode](/docs/distributed-sequencer/clients/#cli-interactive-mode) for their arguments. |
 | `watch <prefix> [keys-only]` | Streams committed changes to persistent keys. See [Watch Key Changes](#watch-key-changes). |
 | `cluster members` | Prints the cluster roster. |
+| `cluster routing` | Shows the [partition leaders and key ranges](#cluster-routing) advertised to clients. |
 | `cluster leave <node-endpoint>` | Asks that node to leave the cluster. The endpoint is required. |
 | `backup full`, `backup coordinated`, `list backups` | Backup commands. See [Backup and Restore](#backup-and-restore). |
 | `run <file>` | Prints and executes the script in a file. |
@@ -262,6 +263,20 @@ Stop the process only after the response shows that the node left. A leave that 
 
 On a cluster that uses replica placement, leave drains the node first. The response includes `drained` when the [replicas](/docs/glossary/#replica-and-replication-factor) that it hosted were moved to other nodes before removal. `DrainTimedOut` means that the node wasn't removed from the roster. Retry later, or raise `--raft-decommission-drain-timeout`.
 
+## Cluster Routing
+
+Use `--cluster-routing` to check where a node would direct a client request. For example, after a split you can compare the ranges advertised by two nodes.
+
+```bash
+kahuna-cli -c "https://kahuna-1:8082" --cluster-routing --key-space users
+kahuna-cli -c "https://kahuna-1:8082" --cluster-routing --key-space users --node "https://kahuna-2:8082"
+kahuna-cli -c "https://kahuna-1:8082" --cluster-routing --format json
+```
+
+`--key-space` filters the range table. The leader table covers all data partitions. A leader shown as `unknown` means the answering node doesn't know the leader. The JSON response uses an empty `endpoint` for that partition.
+
+If the node hasn't initialized or the range map changed during the read, repeat the command before diagnosing a routing problem. The output describes [the node's view](/docs/client-routing/#metadata-mode) at the time of the request.
+
 ## Replica Placement
 
 Use `--cluster-placement` to inspect replica placement for each [partition](/docs/glossary/#partition).
@@ -396,5 +411,7 @@ kahuna-cli> list backups
 For more information, such as retention and restore constraints, see [Backups and Point-in-Time Recovery](/docs/backups-and-point-in-time-recovery/).
 
 ## Leave Requests and Elections
+
+To take a standalone server offline, stop the process. A leave request returns `RefusedInsufficientVoters` and the node continues serving. Its in-process witnesses do not count as data-bearing voters. The same rule applies to standalone embedded nodes. On versions through 1.21.1, a leave request could remove the only data-bearing voter from the committed roster and leave the node unable to serve writes after a restart.
 
 A node that requested leave continues to take part in elections until its removal commits. A removal that timed out can also commit later. After an uncertain leave response, check `--cluster-members` before you stop the node. Then finish the decommission explicitly. For how candidacy and automatic rejoin are suppressed, see [Leave Requests and Elections](/docs/internals/replication/#leave-requests-and-elections).

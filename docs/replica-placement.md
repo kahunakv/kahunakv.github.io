@@ -82,6 +82,8 @@ flowchart TD
 
 During a move, a request can receive a retryable response if leadership or hosting changes at the same time. Retrying against the cluster is the normal client behavior.
 
+After a replica moves, the old node clears its local replication and transaction metadata before deleting the rows. This lets it rebuild from the log or a snapshot if it hosts the partition again. Check the purge result in the node's information log. `Completed` means cleanup finished. `Regained` means the node hosts the partition again. A `Failed` purge will be retried.
+
 ## Decommissioning a Node
 
 On a placed cluster, a graceful leave drains the node before removing it from the roster. Kahuna first copies the departing node's hosted replicas to survivors, then commits the membership removal.

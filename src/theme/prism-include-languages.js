@@ -73,7 +73,7 @@ function registerKahunaLanguage(PrismObject) {
     // Before placeholders, so a key such as `user@domain.com` stays one token.
     'escaped-identifier': {
       pattern:
-        /`(?:\\(?:[^\r\n]|[0-7]{3}|x[\da-fA-F]{2}|u[\da-fA-F]{4}|U[\da-fA-F]{8})|[^\\`\r\n])*`/,
+        /`(?:\\[^\r\n]|[^\\`'\x00\x07-\x0d])*`/,
       greedy: true,
       alias: 'symbol',
     },

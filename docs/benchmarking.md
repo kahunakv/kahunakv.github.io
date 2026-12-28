@@ -266,7 +266,10 @@ For results that you intend to rely on, follow these practices.
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--insecure` | `false` | Skip TLS certificate validation |
-| `--grpc-channels` | `2` | HTTP/2 connections per endpoint. Raise it when one client process needs more parallel streams |
+| `--transport` | `grpc` | `grpc`, `native`, or `native-protobuf` |
+| `--native-port` | `0` | Native port override for the host of each configured endpoint. `0` uses each node's advertised native endpoint |
+| `--native-tls` | `false` | Use TLS with an explicit `--native-port`. With discovery, the advertised scheme selects TLS |
+| `--grpc-channels` | `2` | Connections per endpoint for the selected transport |
 | `--no-request-frames` | `false` | Send each key/value request as a separate message |
 | `--batch-coalescing-threshold` | `10` | Batch size below which the client may wait briefly for more work. `1` disables the wait |
 | `--batch-coalescing-delay` | `2` | Longest such wait in milliseconds. `0` disables it |
@@ -274,6 +277,10 @@ For results that you intend to rely on, follow these practices.
 | `--routing-endpoint-map` | none | Comma-separated `advertised=dialed` pairs for mapped deployments |
 | `--allow-unlisted-routing-endpoints` | `false` | Let route hints dial endpoints that were not configured or mapped |
 | `--routing-counters` | `false` | Print the `Kahuna.Client.Routing` counters after the run |
+
+## Comparing Commit Paths
+
+When comparing `txn` or `bank` results, record the server's commit settings and how the keys are distributed. With [staged commit](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions) enabled, eligible multi-partition commits can return before the final decision is written. Check `kahuna.durable_tx.staged_gate` for `verdict=entered` to confirm that the workload used this path. Measure reads immediately after commit as well. They can wait for the decision.
 
 ## Request Frames
 
@@ -285,6 +292,19 @@ Frames are on by default. Pass `--no-request-frames` to measure what they contri
 kahuna-bench -c http://127.0.0.1:8083 --workload get --durability ephemeral --duration 10
 kahuna-bench -c http://127.0.0.1:8083 --workload get --durability ephemeral --duration 10 --no-request-frames
 ```
+
+## Compare gRPC and Native TCP
+
+Enable a [native listener](/docs/server-configuration/#native-client-listeners) on each test node. Pass the same gRPC URLs for both runs. The native run discovers the separate TCP addresses from those nodes.
+
+```bash
+kahuna-bench -c "$ENDPOINTS" --workload get --transport grpc
+kahuna-bench -c "$ENDPOINTS" --workload get --transport native
+```
+
+Use `native-protobuf` to measure native TCP with protobuf envelopes for single-key sets and gets. The `native` mode uses the binary layout for those operations when eligible. The tool prints native and gRPC fallback counts per endpoint. A native run exits with status 2 if it sends zero native requests or falls back to gRPC because a node has no native endpoint.
+
+Keep the server's [thread pool minimum](/docs/server-configuration/#workers-and-runtime) fixed across runs. The current default uses the .NET runtime minimum. Older servers used 256 worker threads as the minimum, which can affect throughput during bursts.
 
 ## Routing
 

@@ -641,7 +641,7 @@ const users = await client.getByRange(
 </TabItem>
 </Tabs>
 
-The top-level clients also expose streaming range scans when you want paged traversal over the latest state or over one stable historical snapshot. In TypeScript, use `scanByRange(...)` as an async iterable.
+For more than one page, use `ScanByRange(...)` in .NET or the `scanByRange(...)` async iterable in TypeScript. Both follow the cursor through empty pages. On servers supporting `GetScanSnapshot`, an ordered scan of persistent keys uses one timestamp across pages, including across range boundaries. Supply a historical timestamp to select an earlier view. See [Ordered Range Scans](/docs/distributed-keyvalue-store/key-range-sharding/#ordered-range-scans) for limits during upgrades and for ephemeral keys.
 
 Range-backed reads are internally paged. A page can repeatedly hit a retryable state, for example because a range is moving or an undecided transaction intent blocks visibility. In that case, Kahuna returns a retryable error. It doesn't scan forever. Retry the range read after a short backoff.
 

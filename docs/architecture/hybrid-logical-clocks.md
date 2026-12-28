@@ -32,6 +32,28 @@ HLC = (nodeId, physicalTimeMillis, logicalCounter)
 
 This lets timestamps remain monotonic for a node even under rapid successive events or modest clock skew.
 
+## Clock Offset Limit
+
+A fast clock on one server can advance the clocks of its peers. Since an HLC can't go backwards, correcting the server's wall clock alone won't undo the jump. By default, a node refuses incoming timestamps that would advance its HLC more than 15 seconds ahead of its wall clock.
+
+Raft drops peer messages beyond this limit. An affected snapshot read or write can return `MustRetry`. If a commit would need a timestamp beyond the limit, an interactive transaction returns `Aborted` with reason `ClockOffset`. A script returns `MustRetry`. Correct the clock problem before starting a fresh attempt.
+
+Set `--raft-max-clock-offset` consistently across the cluster. The separate `--raft-clock-offset-warn-threshold` controls logging. Both [server options](/docs/server-configuration/) use milliseconds.
+
+### Diagnosing Clock Refusals
+
+| Signal | How to use it |
+|---|---|
+| `raft.clock.peer_offset_ms` | Compare each peer's wall clock with the local clock. Check several nodes to find the outlier. |
+| `raft.clock.hlc_lead_ms` | After correcting the clock, watch the lead shrink as wall time catches up. |
+| `raft.clock.out_of_line` | A value of `1` means the node has given up leadership due to clock disagreement with a majority. |
+| `raft.clock.refusals_total` | Identify the peers and message types affected. |
+| `kahuna.clock.refusals_total` | Check `source` to distinguish a snapshot timestamp (`snapshot_read`) from the version a write would replace (`replaced_head`). |
+
+For example, a restored key can have a timestamp ahead of the new cluster's clock. Reads may succeed while writes return `MustRetry` with a rising `replaced_head` count. Retry once the timestamp is within the limit.
+
+A node that restores a log already beyond the limit temporarily suspends enforcement. It sets `raft.clock.limit_suspended` to `1` until the lead is within bounds. A new node with an empty store may refuse the cluster's messages. Wait for the clocks to catch up if possible. If the node must join sooner, start that node with `--raft-max-clock-offset 0`. This disables the protection. Restore the cluster setting and restart the node once its HLC lead is below the limit.
+
 ## Transaction Timestamps
 
 Each transaction receives an HLC transaction ID. That ID is carried through the transaction. It appears in the transaction state, for example in MVCC entries and durable decision records.

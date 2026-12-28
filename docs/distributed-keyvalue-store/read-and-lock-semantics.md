@@ -87,11 +87,18 @@ At the deadline or a capacity limit, the read proceeds with ordinary read semant
 
 `KeyValueFlags.AbortWhenDoomed` makes a transactional set return terminal `Aborted` when a live foreign intent blocks a key the transaction already read but has not staged. If the flag isn't set, that case returns `MustRetry`. The caller can then wait for the holder, whose rollback could make the write succeed. Use the flag when restarting the transaction is preferable to waiting.
 
-`KeyValueFlags.YieldToOlderReaders` makes a younger transactional writer return `Aborted` before staging when an older transaction read the key but didn't stage it. The older transaction must also have an open coordinator session on the node that leads the key. This is experimental and local to that process: it cannot prioritize readers whose sessions live on another node. It applies to sets and flagged items of a batched delete. The single-key delete API doesn't have this flag. The .NET client's batched-delete conversion currently omits the field. For this reason, flagged deletes require the core or lower-level wire API. A writer that already staged the key bypasses this older-reader check. Unflagged writes retain their existing behavior. `kahuna.kv.set.older_reader_yields` counts these refusals.
+With `KeyValueFlags.YieldToOlderReaders`, a younger writer can give way to an older transaction that read the key. The older reader needs an open session on the node leading that key. The check skips a key already staged by the writer.
+
+- A single-key set returns `Aborted`. A single-key delete doesn't expose this flag.
+- A flagged item in a batched set or delete returns `MustRetry`. The low-level response identifies the reader in `HolderTransactionId`. The .NET gRPC client sends the flag on each delete item.
+
+A batched delete can also name the owner of a conflicting write intent or lock. Treat the ID as a hint. A zero ID means the response didn't identify a holder, which can happen with an older peer. Check the [other batch results](/docs/distributed-keyvalue-store/transactions/#transactional-set-many) before retrying. `kahuna.kv.set.older_reader_yields` counts set refusals due to older readers.
 
 ### Experimental Read Floor for Embedded Transactions
 
 An embedded caller can set `KeyValueTransactionOptions.ReadFloor = true` to check that registered latest point reads can share a point in time. When a newly read key cannot be proven to have held its revision since the current floor, Kahuna rechecks the previously read keys outside the transaction. If any revision changed, the new read returns `Aborted`; otherwise the floor advances. For example, a transaction that read one wallet before a transfer cannot then receive the other wallet's post-transfer revision when the first wallet's revision has changed.
+
+A refresh groups keys by key space and durability. It sends batched probes to the leaders, splitting them at `MaxProbeBatchSize`. Remote probes return the result and revision for each key, saving the cost of transferring the values again.
 
 The node starting the transaction must also issue its reads. The option is process-local, absent from client wire options, and experimental. It covers registered point reads and batched probes, excluding scans and the transaction's own staged writes. Remote or missing-key reads force a refresh because they cannot supply a local head-install time. It adds validation work. It doesn't replace commit-time validation or predicate locks, or fixed-timestamp reads. Default transactions continue pinning keys independently.
 
@@ -129,6 +136,8 @@ of the serving node's HLC return `MustRetry`. They aren't served past the clock 
 Retry the same cluster-minted timestamp after the serving clock catches up. Arbitrary future timestamps
 can remain refused. `kahuna.kv.snapshot_clock_fence_refused_total` counts these refusals. TTL filtering uses the current read time; a fixed timestamp does not freeze expiration.
 History suppression (`SetNoRevision`) and reclaimed revisions also limit historical reads.
+
+A second [clock offset limit](/docs/architecture/hybrid-logical-clocks/#clock-offset-limit) compares incoming timestamps with the node's wall clock. A sequence of small advances can satisfy the five-second HLC check and reach this separate limit. Look for `kahuna.clock.refusals_total` with `source=snapshot_read`.
 
 Persistent reads below the backend's durable pruned-history floor return `SnapshotTooOld` (116). This applies to point gets and existence checks, and to scan pages. A scan returns the refused page as an error. It doesn't return a partial result as a success. The floor is backend-wide. This means that a key whose individual history remains can also be refused. Retrying the same timestamp cannot restore pruned history: choose a newer timestamp or report that the historical view is unavailable. This differs from temporary flush/clock fences and [transfer coverage refusals](/docs/distributed-keyvalue-store/snapshot-holds/#history-across-replica-and-range-moves), which use `MustRetry`.
 
@@ -193,6 +202,8 @@ The edge cases on this page are covered by regression tests in `Kahuna.Server.Te
 ## Detecting Locks Lost During Failover
 
 A lock grant carries the partition and Raft term in which it was issued. The coordinator stores the first grant term for each partition. A later grant or renewal under another term records lost exclusion. It doesn't silently replace that evidence.
+
+In a key space split across partitions, a leadership change drops only the range locks granted by the partition that changed leaders. Range locks from other partitions remain valid under their own leadership terms.
 
 Commit checks that each recorded grant routes to the same partition, and that its confirmed leader leads under the grant's term. This check also applies to read-only transactions. An interactive commit returns terminal `Aborted` and a `Lost lock: …` reason if the term changed or the range moved. The same result occurs if leadership can't be confirmed after bounded attempts. A self-contained script instead returns `MustRetry` with the reason so the client can rerun it as a new transaction; real conflicts remain `Aborted`. Start a new transaction and repeat its reads and computation; reacquiring a lock cannot make the earlier computation safe.
 

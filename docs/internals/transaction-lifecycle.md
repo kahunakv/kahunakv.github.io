@@ -4,7 +4,7 @@ A transaction groups several key/value operations into one attempt to commit or 
 
 This page starts with the vocabulary and a worked example, then follows the implementation in more detail. You don't need prior knowledge of Raft or MVCC, or of two-phase commit. If you want to write an application first, start with [Transactions](/docs/distributed-keyvalue-store/transactions/) and the [.NET](/docs/dotnet-client/) or [TypeScript](/docs/typescript-client/) client examples.
 
-Keep the difference between three states in mind: **staged**, **prepared**, **committed**. A successful write in an open transaction is staged work. It isn't a committed change. Persistent prepare makes that proposed work recoverable. The canonical commit decision determines whether it becomes visible; copying it into the normal backend can happen later.
+A successful write in an open transaction stages the change in memory. A persistent prepare makes that proposal recoverable. By default, the coordinator waits for a durable commit decision before replying. [Staged commit across partitions](#staged-commit-across-partitions) changes the evidence needed to reply.
 
 ## Basic Concepts
 
@@ -32,7 +32,7 @@ This table is the shared glossary for the transaction pages.
 | **Raft and quorum** | Raft orders replicated entries for a partition. A quorum is the required majority of that partition's voters; writing on one node alone is insufficient for persistent commit. |
 | **WAL** | Write-ahead log: the ordered records used to reconstruct replicated state after failure. Process-loss durability requires a persistent WAL and durable write settings. |
 | **HLC** | Hybrid Logical Clock: a timestamp containing physical time and logical ordering information. Transaction identity and commit time have different roles, and an explicitly requested historical read time has a third role. |
-| **Canonical decision** | The authoritative transaction record, which moves from `Undecided` to `Commit` or `Abort`. Participants resolve their prepared work from it. |
+| **Canonical decision** | The final `Commit` or `Abort` stored at the anchor. The record starts as `Undecided` on the two-phase path or `Staged` on the optional one-round path. |
 | **Decision durability** | The session policy for finalization. Persistent modifications use a canonical transaction record and replicated prepared intents under both `BestEffort` (the default) and `Durable`; with explicit `DecisionDurability.Durable`, ephemeral modified keys also aren't allowed. |
 | **Materialization and settlement** | Materialization installs committed values into the normal key/value projection. Settlement finishes participant work and removes prepared intents. |
 | **Priority admission** | Optional per-node start gate that can queue transactions by priority when script or session concurrency ceilings are enabled. |
@@ -41,7 +41,7 @@ An **actor** is a local worker that processes one message at a time and owns mut
 
 ## Walk Through a Persistent Transaction
 
-Suppose an application transfers 10 units from Alice to Bob. In this example, the accounts are persistent and the keys are on different partitions. Alice starts with 100, and Bob starts with 50. The application checks that Alice has enough funds and stages the two new balances.
+Suppose an application transfers 10 units from Alice to Bob. This example uses the default two-phase protocol for persistent keys on different partitions. Alice starts with 100, and Bob starts with 50. The application checks that Alice has enough funds and stages the two new balances.
 
 | Step | What happens | What it means |
 |---|---|---|
@@ -76,7 +76,7 @@ The first question after a failed request is whether Kahuna established a final 
 
 | Outcome | Meaning | What the caller should do |
 |---|---|---|
-| `Committed` | The canonical persistent decision is commit, or the in-memory commit completed. | Treat the attempt as successful. Do not repeat its business changes. |
+| `Committed` | The persistent commit is established, or the in-memory commit completed. | Treat the attempt as successful. Do not repeat its business changes. |
 | `RolledBack` | Mandatory rollback cleanup was acknowledged. | The attempt is finished. Start a new transaction if needed. |
 | `Aborted` | A definite non-committing outcome, for example a conflict or a confirmed presumed abort. | If retrying the business operation, start a new transaction and recompute from new reads. |
 | `MustRetry` | The outcome is uncertain or transient work remains. | Retry the same finalization with the same handle; do not add new operations or assume rollback. |
@@ -251,7 +251,7 @@ This preserves routing to a reachable session owner; it does not replicate the a
 |---|---|
 | Read-only | Commit succeeds, and prepare isn't needed |
 | All ephemeral | In-memory prepare and commit |
-| All persistent | Durable-intent two-phase commit |
+| All persistent | [Two-phase commit](#durable-intent-two-phase-commit) by default across partitions. Eligible writes can use a [one-phase proposal](#one-phase-durable-fast-path) or [staged commit](#staged-commit-across-partitions). |
 | Mixed under BestEffort | The ephemeral subset prepares before persistent durable finalization, which then drives ephemeral commit or rollback. The ephemeral subset can be lost on process failure. |
 
 `DecisionDurability` is the session policy. Its default, BestEffort, allows ephemeral work; the name does not mean persistent writes skip durable preparation. Persistent modifications use durable-intent finalization under either decision policy. BestEffort allows mixed work, but does not make the ephemeral subset survive process loss. Explicit Durable mode doesn't allow ephemeral modified keys. The active session itself remains in memory.
@@ -311,6 +311,8 @@ The replica fence has a per-endpoint lag breaker. A replica can fail to attest w
 
 ### Frozen Finalization After a Range Move
 
+When a move catches a commit that has already reserved its writes, the copy can block on those same writes. To let the copy proceed, the coordinator resolves the attempt at the anchor. `kahuna.durable_tx.commits_caught_by_range_move` counts these cases by outcome. For caller actions, see [Range Moves and Retries](/docs/distributed-keyvalue-store/transactions/#range-moves-and-retries).
+
 Prepare and record submissions carry the partition and range generation frozen with the transaction. A split between freeze and dispatch makes those stale submissions fail. They aren't appended to the old owner. Retry cannot reuse that frozen route indefinitely: the finalizer concludes the attempt through the record fence at the **anchor key's current route**, where range handoff moved its canonical record.
 
 Rollback and abandoned-session cleanup use the same current-route fence to release claimed intents on both the moved and unmoved keys. A recorded commit remains authoritative; a split does not turn a committed transaction into an abort. If the reaper can't install the record fence or acknowledge mandatory lock releases, it logs a Warning. The session is then retained for a later sweep. A timeout alone doesn't prove that all intents were released. A caller that receives an uncertain outcome must resolve it with the same handle.
@@ -325,7 +327,7 @@ commit timestamp + clamp(multiplier x max(finalize p99, per-intent p99 x intent 
 
 The p99 is the estimated duration below which 99% of locally observed finalizations fall. `clamp` limits the computed margin to the range between the configured minimum and maximum values. It gives healthy coordinators enough time to finish under current load, while bounding how long recovery waits before presuming an undecided transaction was abandoned.
 
-A late commit attempt does not force the record to `Commit`; finalization or recovery drives presumed abort and follows the canonical decision that wins the race. A rising `kahuna.durable_tx.late_commit_rejections` or `kahuna.durable_tx.deadline_expiry_aborts` rate usually means the deadline margin is too tight for current latency.
+After the deadline for an `Undecided` record, the finalizer or recovery worker proposes an abort. An earlier commit in the log takes precedence. A rising `kahuna.durable_tx.late_commit_rejections` or `kahuna.durable_tx.deadline_expiry_aborts` rate usually means the deadline margin is too tight. A [staged record](#recovering-a-staged-record) requires a different check.
 
 The deadline estimator measures local elapsed duration. It doesn't measure distributed event order. It sizes the margin for the current manifest as well as observed total latency. Samples with at least 64 intents feed the per-intent estimate; until such a sample exists in the window, all samples feed it conservatively. Estimates are usable from the first sample; before any sample, the floor applies. The configured ceiling caps the margin. This means that the margin is adaptive headroom. It doesn't promise that arbitrarily large finalizes finish before their deadline.
 
@@ -369,11 +371,70 @@ The main metric is `kahuna.durable_tx.one_phase_gate{outcome}`.
 
 Related counters and histograms include `kahuna.durable_tx.one_phase_commits`, `kahuna.durable_tx.one_phase_fallbacks`, `kahuna.durable_tx.one_phase_bundle_ms`, `kahuna.durable_tx.one_phase_pre_bundle_ms`. Use them together: a high gate-entered count with low commits means the workload looks eligible at first but is falling back before the bundle commits.
 
+## Staged Commit Across Partitions
+
+By default, a transfer across two partitions waits for two durable rounds. Both partitions prepare their balances in parallel. The coordinator then waits for the anchor to record `Commit`. With `DurableStagedCommit` enabled, the coordinator can reply after the first round. The diagram follows a successful transfer.
+
+```mermaid
+flowchart TD
+    V["Validate reads and<br/>reserve both writes"]
+    V --> A["Alice’s partition<br/>Record Staged<br/>and prepare 90"]
+    V --> B["Bob’s partition<br/>Prepare 60"]
+    A --> C["Both prepares accepted<br/>and record durable"]
+    B --> C
+    C --> R["Reply Committed"]
+    R --> D["Record Commit at the anchor"]
+    D --> S["Settle both balances"]
+```
+
+Here `Staged` is a replicated record listing the required prepares. The balances staged earlier in the open session were in memory. **The transfer commits when the record and all listed prepares are durable and accepted.** A log entry alone doesn't prove acceptance. Each partition rechecks the relevant key versions in log order and verifies that its leader's term matches the term that protected the writes.
+
+An immediate read of either balance may wait for the decision record or return `MustRetry`. If the coordinator fails after the reply, the wait can last until recovery completes.
+
+### Eligibility and Rollout
+
+Leave `--durable-staged-commit` off during a rolling upgrade. An older node can interpret `Staged` as `Undecided` and abort a transfer that the client already knows has committed. Once all nodes support the protocol, enable [apply-time validation](#one-phase-apply-time-validation) across the group and keep [deferred settlement](#deferred-settlement) enabled. On a compatible cluster, add both flags to the existing server command.
+
+```bash
+kahuna-server --one-phase-apply-time-validation true --durable-staged-commit true
+```
+
+### Reasons for Two Rounds
+
+The coordinator chooses the path before the first proposal. Retries use the same path. For example, if the transfer reads a spending limit on a third partition but writes just the two balances, that third partition can't check the limit during prepare. The transfer needs two phases.
+
+Inspect `kahuna.durable_tx.staged_gate` by `verdict` to see which check influenced the choice.
+
+| Verdict | Effect |
+|---|---|
+| `entered` | The transaction qualified for a staged round. |
+| `apply_time_validation_off`, `settlement_inline` | Enable apply-time validation and deferred settlement to use this path. |
+| `non_persistent_write`, `non_persistent_read` | An ephemeral write or validated read requires two phases. |
+| `anchor_off_partition`, `lock_off_partition`, `read_off_partition` | A required check involves a partition where the transaction writes no key. |
+| `predicate_read` | Validation depends on a prefix or range lock. |
+| `replicas_not_confirmed`, `exclusion_term_unknown` | A replica hasn't confirmed support or a leader couldn't confirm the term protecting the writes. |
+| `reads_too_large` | A partition's read dependencies exceed the 1 MiB budget. |
+| `retention_too_short` | A positive retention window of 35 seconds or less could let a delayed prepare arrive after the record expires. |
+
+Turning off the option stops new staged commits. Before downgrading, finish open staged transactions and ensure older nodes won't read staged entries from logs or backups.
+
+### Recovering a Staged Record
+
+An expired deadline alone can't justify an abort. The client might already have received `Committed`. Recovery checks the listed prepares through the participant logs. A retry after session loss can trigger the same check once the deadline passes.
+
+| Evidence | Recovery action |
+|---|---|
+| All prepares were accepted | Record `Commit` and finish settlement. |
+| A participant confirms a missing prepare and blocks delayed copies in the same log operation | Record `Abort` at the anchor. |
+| A participant didn't answer and none proved a prepare absent | Leave the outcome open and retry the check. |
+
+Leaders also scan overdue staged records at the anchor. This covers a failure before any participant accepted a prepare. Track `kahuna.durable_tx.staged_decisions` for work left to recovery and `kahuna.durable_tx.staged_conclusions` for the results of these checks.
+
 ## Deferred Settlement
 
-Commit answers “did the transaction commit?” Settlement finishes installing and cleaning up that committed work. They are separate events. `DurableDeferredSettlement` defaults to `true`. With the default, these steps happen.
+With `DurableDeferredSettlement` enabled (the default), the client can receive success before the replicas install the committed values.
 
-1. The finalizer returns `Committed` as soon as the canonical decision record is durable.
+1. The finalizer returns `Committed` once it has a durable decision or the complete evidence for a [staged commit](#staged-commit-across-partitions).
 2. Materialization and intent settlement run on a background task.
 3. Recovery finishes settlement if that background task is lost.
 
@@ -393,7 +454,7 @@ When the canonical record is not local, the read or write path can route a looku
 
 Setting `DurableDeferredSettlement` to `false` in embedded or code-level configuration restores synchronous settlement: the finalizer waits for materialization and settlement before returning success.
 
-By default, durable materialization writes `MaterializeIntent` records. These records carry the intent identity and its metadata, but not the value bytes. Each replica resolves the value from the prepared intent that it already has. This means that the same committed value isn't sent and stored through Raft and the WAL a second time. It reduces serialization and network traffic, and write amplification. Use by-value materialization (`DurableMaterializeByReference = false`) only during mixed-version upgrades from builds that can't apply `MaterializeIntent`. Use it until all nodes are upgraded.
+By default, each replica installs committed values from its prepared intents while applying the settlement record. Setting `DurableMaterializeOnResolve = false` uses separate materialization records. Those records reference the prepared intents unless `DurableMaterializeByReference` is also disabled. See [Durable Settlement](/docs/internals/durable-settlement/) for upgrade requirements.
 
 ## One-Phase Apply-Time Validation
 
@@ -402,6 +463,8 @@ The fast path above needs the same conflict checks as two-phase commit. Apply-ti
 `OnePhaseApplyTimeValidation` extends that fast path to read-modify-write and read-carrying durable transactions in multi-process Raft groups. The bundled commit carries its written keys and validated bases, with its same-partition point-read dependencies. Each replica judges the bundle at apply time, in log order, against the committed-head ledger. If another committed write moved a base or read dependency before the bundle applies, the bundled commit is rejected. A lost update isn't committed.
 
 The option is off by default. Enable it only after all nodes in the group use a version that persists the committed-head ledger and applies the extended gate. While it is enabled, `StagedBaseFenceRetentionMs` and `CommittedHeadLedgerMaxEntries` must match across the group because they control how long the ledger can prove a base or read has not moved.
+
+A transaction that just extends a key's expiration can commit at the existing revision. An `EXTEND` preserves that number. A delete at the same revision or a higher committed revision indicates a conflict. During a rolling upgrade from replicas that treat an extend like a set, keep apply-time validation off until all replicas use the same rule.
 
 ### Committed-Head Ledger Budget
 
@@ -419,6 +482,7 @@ Recovery handles each unresolved intent whose recovery deadline is due.
 
 - record says `Commit`: materialize the value and settle the intent
 - record says `Abort`: discard and settle the intent
+- record is `Staged`: [check the participants](#recovering-a-staged-record) after the deadline
 - record is `Undecided` and its deadline hasn't passed: leave it for the live coordinator
 - record is `Undecided` after its deadline, or missing within the protected canonical-record retention horizon: drive an idempotent presumed abort, then resolve from the record that actually won
 - a matching completion receipt: recognize a participant that already committed
@@ -471,9 +535,10 @@ These transaction bounds are important.
 | `DurableMaintenanceInterval` | `5 seconds` | Tick interval for prepared-intent recovery and durable retention sweeps, clamped to `CollectionInterval`; nonpositive uses that interval. |
 | `DurablePreparedIntentMaxCount` | `500000` | Resident prepared-intent count bound. A non-positive value disables the count bound. |
 | `DurablePreparedIntentMaxBytes` | `1073741824` | Resident prepared-intent value-byte bound. A non-positive value disables the byte bound. |
-| `DurableDeferredSettlement` | `true` | Executes durable materialization and settlement after the decision record is durable and success can be returned. `false` awaits settlement inline. |
+| `DurableDeferredSettlement` | `true` | Allow commit to return before settlement. Setting this to `false` waits for settlement and disables staged commit. |
+| `DurableStagedCommit` | `false` | Allow [one durable round across partitions](#staged-commit-across-partitions) for eligible persistent writes. |
 | `DurableMaterializeOnResolve` | `true` | Installs values from local prepared intents during settlement apply; enable only after all readers support it. See [Durable Settlement](/docs/internals/durable-settlement/). |
-| `DurableMaterializeByReference` | `true` | Uses value-free `MaterializeIntent` records after commit. Set `false` during mixed-version rollouts from builds that cannot apply that record. |
+| `DurableMaterializeByReference` | `true` | Use value-free `MaterializeIntent` records when `DurableMaterializeOnResolve` is off. Older replicas must support these records before you enable them. |
 | `SessionOwnedIntentCeilingMs` | `0` | Maximum age for orphaned session-owned write intents and no-expiry range locks. `0` derives the ceiling from the transaction timeout and reaper grace, with the participant-effect TTL. |
 | `OnePhaseApplyTimeValidation` | `false` | Allows eligible bundled durable commits in multi-process Raft groups to validate reads and bases at apply time. Enable only after all nodes support the committed-head ledger. |
 | `DurableDecisionDeadlineFloorMs` | `5000` | Lower clamp for the durable decision-deadline margin. |

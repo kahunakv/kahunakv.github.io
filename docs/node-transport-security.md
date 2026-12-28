@@ -88,6 +88,8 @@ flowchart LR
 | Other `--https-ports` | Application listeners. Server TLS only. |
 | `--http-ports` | Not bound unless `--allow-plaintext-listener` is set. |
 | `--grpc-cleartext-ports` | Not bound unless `--allow-plaintext-listener` is set. |
+| `--native-ports` | Application listeners. Server TLS only. |
+| `--native-cleartext-ports` | Bound only with `--allow-plaintext-listener` when a certificate is configured. |
 
 Kahuna also stops binding cleartext listeners whenever an HTTPS certificate is configured, unless `--allow-plaintext-listener` is set. This applies outside `MutualTls` too.
 

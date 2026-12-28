@@ -18,8 +18,8 @@ export const examples = [
   },
   {
     label: 'Set and get',
-    script: `set \`greeting\` "hello, world"
-get \`greeting\``,
+    description: 'Each pair of backticks quotes one key. Both statements can share a line.',
+    script: `set \`greeting\` "hello, world" get \`greeting\``,
   },
   {
     label: 'Revisions',

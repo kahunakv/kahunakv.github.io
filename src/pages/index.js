@@ -11,7 +11,7 @@ const proofPoints = [
   {icon: 'shield', label: 'Distributed locks'},
   {icon: 'database', label: 'Consistent key/value store'},
   {icon: 'hash', label: 'Ordered ID sequences'},
-  {icon: 'check', label: 'Jepsen-tested'},
+  {icon: 'check', label: 'Tested with Jepsen tools'},
 ];
 
 const advantageCards = [
@@ -19,25 +19,25 @@ const advantageCards = [
     icon: 'shield',
     title: 'One worker per job',
     description:
-      'Use leases and fencing tokens to give one worker ownership of a job or tenant.',
+      'Coordinate job ownership with leases and fencing tokens.',
   },
   {
     icon: 'database',
     title: 'Consistent shared state',
     description:
-      'Read current revisions and use transactional compare-and-set for workflows like rate limiting.',
+      'Use revision checks to update shared state safely.',
   },
   {
     icon: 'hash',
     title: 'Safe, ordered IDs',
     description:
-      'Allocate numbers and ranges across nodes without races, with idempotent retries.',
+      'Allocate IDs and ranges across nodes with retry-safe requests.',
   },
   {
     icon: 'shield',
     title: 'Built for 24/7 applications',
     description:
-      'Raft replicates persistent state. A three-replica partition can lose one replica and resume work after a leader election. We use deterministic simulation testing (DST) to check how real Kahuna nodes recover from precisely timed crashes and lost replies.',
+      'A three-replica partition can lose one replica and resume after a leader election.',
     link: '/docs/why-kahuna/#deterministic-simulation-testing',
     linkLabel: 'See how Kahuna tests recovery →',
   },
@@ -45,7 +45,7 @@ const advantageCards = [
     icon: 'layers',
     title: 'Grow your cluster online',
     description:
-      'Add nodes to a running cluster. With replica placement and rebalancing enabled, Kahuna copies partitions to new nodes in the background, then promotes replicas once they catch up.',
+      'With replica placement enabled, rebalance across new nodes while serving traffic.',
     link: '/docs/replica-placement',
     linkLabel: 'Explore horizontal scaling →',
   },
@@ -53,7 +53,7 @@ const advantageCards = [
     icon: 'database',
     title: 'Less coordination glue to maintain',
     description:
-      'Keep critical locks, shared state, and sequences in one consistent system, instead of maintaining coordination logic across Redis and an RDBMS. Keep your relational database for business data and queries.',
+      'Use one cluster for locks, shared state, and sequences.',
     link: '/blog/redis-postgres-and-kahuna',
     linkLabel: 'Why choose Kahuna? →',
   },
@@ -61,7 +61,7 @@ const advantageCards = [
     icon: 'code',
     title: 'Custom C# logic',
     description:
-      'Run trusted C# functions inside Kahuna Script transactions for validation and business rules.',
+      'Run trusted C# validation in Kahuna Script transactions.',
     link: '/docs/scripts/user-defined-functions',
     linkLabel: 'Learn about user-defined functions →',
   },
@@ -69,7 +69,7 @@ const advantageCards = [
     icon: 'cpu',
     title: 'Fast enough for hot paths',
     description:
-      'One node on a laptop answers 700k reads per second in memory and commits 44k durable writes per second.',
+      'One laptop node reached 700k in-memory reads/s and 44k durable writes/s.',
     link: '/docs/benchmarking#current-numbers',
     linkLabel: 'See benchmark details →',
   },
@@ -77,7 +77,7 @@ const advantageCards = [
     icon: 'layers',
     title: 'Your choice of storage',
     description:
-      'Choose RocksDB, SQLite, or memory, or run the data store and Raft log on Solarium through an external extension.',
+      'Use RocksDB, SQLite, in-memory storage, or the Solarium extension.',
     link: 'https://solariumdb.github.io/docs/integrations/kahuna/',
     linkLabel: 'Explore the Solarium integration →',
   },

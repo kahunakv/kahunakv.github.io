@@ -23,12 +23,13 @@ function readQuoted(code, start) {
   const quote = code[start];
   let index = start + 1;
   while (index < code.length) {
+    if (quote === '`' && /['\x00\x07-\x0d]/.test(code[index])) return index;
     if (code[index] === '\\') {
+      if (quote === '`' && /[\r\n]/.test(code[index + 1])) return index;
       index += 2;
       continue;
     }
     if (code[index] === quote) return index + 1;
-    if (quote === '`' && code[index] === '\n') return index;
     index += 1;
   }
   return index;

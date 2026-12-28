@@ -276,6 +276,10 @@ end
 return profile
 ```
 
+A guard can distinguish a missing key from an existing one after a successful read. If the store couldn't execute the statement, the script stops before the guard and the transaction doesn't commit. For example, a historical read below retained history returns `SnapshotTooOld`. The script won't enter an `if not found` branch that assumes the key is missing.
+
+The error identifies the statement and key. The script maps `WaitingForReplication` and a batch item's `NotApplied` to `MustRetry`, preserving the original result in the reason. You can retry the script after a pre-commit refusal like this. A lost reply after submission leaves the outcome uncertain.
+
 A newer write of any kind changes `not set`. Only a delete changes `not deleted`, and only an extend changes `not extended`. If no earlier operation of the required kind executed, the guard is a script error. The guards describe the result of an operation. They don't show **whether the enclosing transaction committed**. You must also handle transaction aborts and unknown commit outcomes.
 
 When leading writes are optimized into set-many or delete-many, the remembered result is that of the **last statement in script order**, regardless of response arrival order. A conditional set that fails contributes no modified key; it does not by itself prevent other successful writes in that batch from committing.

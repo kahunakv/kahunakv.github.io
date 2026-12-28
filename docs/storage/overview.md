@@ -118,6 +118,12 @@ The feature has these operational caveats.
 - A write burst in one RocksDB database can cause more frequent flushing that affects the shared memory budget for the other database.
 - Kahuna uses a soft cache and a non-stalling write-buffer manager for this mode. You should use conservative sizes. Don't rely on RocksDB stalls for back-pressure.
 
+### Index and Filter Blocks
+
+RocksDB uses an index to locate a key and a Bloom filter to skip files that can't contain it. New key/value and lock table files divide both structures into small blocks. A point read can load the block it needs even when the cache is too small for a file's entire index. This applies with shared memory enabled or disabled.
+
+Existing files remain readable. They adopt the new format when compaction rewrites them. Cold files at the bottom level may retain the old format indefinitely. If repeated point reads of that data cause heavy disk reads, check cache pressure before increasing the cache budget. The Raft write-ahead log uses a separate table format.
+
 ### Limit Compaction Work
 
 On a busy RocksDB store, flushes and compactions can compete with synchronized writes for disk throughput. Two optional settings limit that background work on the **materialized store**. They don't apply to the Raft WAL.

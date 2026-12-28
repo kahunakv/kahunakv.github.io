@@ -69,7 +69,14 @@ set "🔥special-key$" 123
 
 Backtick identifiers must be on one line. Quoted strings can span lines. For more information, see [Strings and Escapes](/docs/scripts/semantics/#strings-and-escapes).
 
-Put at most one backtick identifier on each line. A backtick identifier currently ends at the **last** backtick on its line. For example, ``set `a` 1 set `b` 2`` on one line writes a single key named ``a` 1 set `b``. Double-quoted and single-quoted strings don't have this problem.
+A backtick identifier ends at the first unescaped closing backtick. You can write two keys on the same line. Escape a backtick or a single quote in the name with a backslash.
+
+```kahuna
+set `orders/1` 10 set `orders/2` 20
+get `orders/2`
+```
+
+The read returns `20`.
 
 ## Parameters
 

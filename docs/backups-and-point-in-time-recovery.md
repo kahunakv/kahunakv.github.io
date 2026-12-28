@@ -320,7 +320,8 @@ These restore targets are rejected.
 ### What a Restore Includes
 
 - Only Raft-committed WAL entries are replayed. A transaction prepare (the first phase of [two-phase commit](/docs/glossary/#two-phase-commit-2pc)) can be committed to the log before the transaction is decided; an unfinished or aborted transaction does not become visible because its prepare is present.
-- The cut uses the commit HLC of each transaction. It doesn't use the time when each partition appended the transaction. All participants of a committed distributed transaction share that commit HLC. This means that restore includes or excludes the transaction as one unit. It doesn't cut through different partitions.
+- The restore target filters changes by their commit HLC. All participants in a committed distributed transaction share that timestamp, even if they applied the changes at different times.
+- The chain must also contain the records that install the values. With [staged commit](/docs/internals/transaction-lifecycle/#staged-commit-across-partitions), a client can receive success before settlement. If the chain ends with a key's prepare and lacks its settlement, restore returns the previous value. Include the incremental that captured settlement to recover the change.
 - If the history needed to reconstruct a committed value is missing, restore fails. The value isn't dropped silently.
 - No-revision keys can't be rolled back across overwritten values. If such a key changed after the requested cut, an exact backup or restore path isn't allowed. Kahuna doesn't silently over-include the newer value. Use no-revision writes for cache-like keys that don't need PITR.
 - Locks and range metadata are not part of the restored image; see the restore scope note at the top of this page.
@@ -380,7 +381,7 @@ This verification covers durable prepared-intent transactions. Persistent transa
 Backup artifacts contain the physical storage checkpoint and committed WAL segments. Treat the backup directory as sensitive production data.
 
 - Kahuna creates backup directories with restrictive permissions where the platform supports it.
-- On startup, an unsafe backup root is refused (`InsecureRoot`). An unsafe root is a symlink, or a group-writable or world-writable directory on POSIX.
+- Directory permissions are checked at startup. Backup, restore and garbage collection recheck the backup and configured scratch directories before operating. A symlink or a group-writable or world-writable POSIX directory returns `InsecureRoot`. The server log identifies the path and permissions. Correct the directory and retry while the server is running.
 - Set the same `--pitr-backup-cluster-id` on all nodes. Kahuna stamps it into manifests. Artifacts from another cluster can't be chained or restored.
 - `--pitr-backup-mac-key-file` enables HMAC-SHA-256 authentication of the manifest metadata before restore, for example identity and coverage. Store the key outside `BackupDir`, and restrict it to the server user. Deploy the same key contents to all nodes.
 - Backup artifacts are not encrypted by Kahuna. Put `BackupDir` on an encrypted volume or an encrypted object-store mount when backups contain sensitive data.
@@ -474,7 +475,7 @@ A restored node can seed a later cluster join, but membership and Raft catch-up 
 
 A full backup can include an `intent_frontier.pb` file: the prepared transaction intents that later incremental replay needs to reconstruct committed values. Upgrade all nodes and tools that restore backups before you produce full backups with a frontier. Older artifact verifiers reject the additional file. Full backups that don't have a frontier also restore. However, they don't get the missing reconstruction data.
 
-Restore also reconstructs two transaction log encodings from prepared intents in the committed WAL, filtered by commit HLC. The first is by-reference [materialization](/docs/internals/transaction-lifecycle/#basic-concepts). It records a committed value as a reference to the prepared intent that each replica already has. The second is the opt-in materializing settlement encoding. Readers must support those encodings before producers enable them; see [upgrade requirements](/docs/internals/durable-settlement/#rolling-upgrades). The mechanics are in [Durable Intents Across a Full Backup Boundary](/docs/internals/backups-and-pitr/#durable-intents-across-a-full-backup-boundary) and [Durable Materialization Replay](/docs/internals/backups-and-pitr/#durable-materialization-replay).
+Restore also reconstructs two transaction log encodings from prepared intents in the committed WAL, filtered by commit HLC. The first is by-reference [materialization](/docs/internals/transaction-lifecycle/#basic-concepts). It records a committed value as a reference to the prepared intent that each replica already has. The second is the default settlement record, which installs the value directly from the prepared intent. Readers must support those encodings before producers enable them; see [upgrade requirements](/docs/internals/durable-settlement/#rolling-upgrades). The mechanics are in [Durable Intents Across a Full Backup Boundary](/docs/internals/backups-and-pitr/#durable-intents-across-a-full-backup-boundary) and [Durable Materialization Replay](/docs/internals/backups-and-pitr/#durable-materialization-replay).
 
 ## Capture Cost and Lagging Replicas
 

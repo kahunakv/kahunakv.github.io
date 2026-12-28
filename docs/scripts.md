@@ -69,7 +69,7 @@ The built-in `cmprev` modifier on `set` does this. For example, this command upd
 set `election/leader` "node-A" cmprev 0
 ```
 
-A refused `set` doesn't stop the script. To return a custom value according to the result of the operation, check the result with the [`not set`](/docs/scripts/semantics/#statement-result-guards) guard.
+A failed condition such as `nx` on an existing key returns `NotSet` and the script continues. Use the [`not set` guard](/docs/scripts/semantics/#statement-result-guards) to handle it. If the store couldn't execute the statement, the script stops before the guard and the transaction doesn't commit.
 
 ```kahuna
 set `election/leader` "node-A" cmprev 0

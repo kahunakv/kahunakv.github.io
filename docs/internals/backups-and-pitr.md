@@ -246,7 +246,7 @@ Keeping these operations separate prevents backup artifacts from depending on no
 
 ## Durable Materialization Replay
 
-PITR tracks prepared intents from committed `preparedintent` deltas. It expands by-reference `MaterializeIntent` records (including legacy logged type `30`) and opt-in materializing settlement resolves from those prepares, using the transaction's commit HLC for the target-time filter. Recent duplicate settlement is tolerated. If neither a prepare nor recognized duplicate history can reconstruct a materializing resolve, restore fails closed. It doesn't omit a committed value.
+PITR tracks prepared intents from committed `preparedintent` deltas. It expands by-reference `MaterializeIntent` records (including legacy logged type `30`) and the default materializing settlement records from those prepares, using the transaction's commit HLC for the target-time filter. Recent duplicate settlement is tolerated. If neither a prepare nor recognized duplicate history can reconstruct a materializing resolve, restore fails closed. It doesn't omit a committed value.
 
 Readers must support these encodings before producers enable them. Disabling an option later does not make older readers safe for existing records. See [Durable Settlement](/docs/internals/durable-settlement/#rolling-upgrades).
 
