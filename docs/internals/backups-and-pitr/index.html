@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
-<script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
+<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -143,7 +143,7 @@
 <p>Restore reconstructs storage state; it does not register the node with a cluster. A restored node must join through the normal membership path and catch up through Raft.</p>
 <p>Keeping these operations separate prevents backup artifacts from depending on node identity or the current membership roster. It also allows a recent restore to seed a node before normal replication transfers the remaining WAL entries.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="durable-materialization-replay">Durable Materialization Replay<a href="#durable-materialization-replay" class="hash-link" aria-label="Direct link to Durable Materialization Replay" title="Direct link to Durable Materialization Replay" translate="no">​</a></h2>
-<p>PITR tracks prepared intents from committed <code>preparedintent</code> deltas. It expands by-reference <code>MaterializeIntent</code> records (including legacy logged type <code>30</code>) and opt-in materializing settlement resolves from those prepares, using the transaction&#x27;s commit HLC for the target-time filter. Recent duplicate settlement is tolerated. If neither a prepare nor recognized duplicate history can reconstruct a materializing resolve, restore fails closed. It doesn&#x27;t omit a committed value.</p>
+<p>PITR tracks prepared intents from committed <code>preparedintent</code> deltas. It expands by-reference <code>MaterializeIntent</code> records (including legacy logged type <code>30</code>) and the default materializing settlement records from those prepares, using the transaction&#x27;s commit HLC for the target-time filter. Recent duplicate settlement is tolerated. If neither a prepare nor recognized duplicate history can reconstruct a materializing resolve, restore fails closed. It doesn&#x27;t omit a committed value.</p>
 <p>Readers must support these encodings before producers enable them. Disabling an option later does not make older readers safe for existing records. See <a class="" href="/docs/internals/durable-settlement/#rolling-upgrades">Durable Settlement</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="durable-intents-across-a-full-backup-boundary">Durable Intents Across a Full Backup Boundary<a href="#durable-intents-across-a-full-backup-boundary" class="hash-link" aria-label="Direct link to Durable Intents Across a Full Backup Boundary" title="Direct link to Durable Intents Across a Full Backup Boundary" translate="no">​</a></h2>
 <p>The full&#x27;s optional <code>intent_frontier.pb</code> supplies prepares whose values would otherwise be absent from incremental replay. A full writes it only if reconstruction state is nonempty, and the manifest covers its size and checksum. It carries the prepared intents live at each partition range end, including their values, plus settled identities used to recognize duplicates. An incremental can contain only a by-reference materialization, or a materializing settlement, for a prepare that occurred in the range of the full; the frontier supplies the value that replay would otherwise lack.</p>

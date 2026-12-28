@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
-<script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
+<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -43,6 +43,7 @@
 <p>The .NET client can try automatic resume with <code>WatchKeyValues(request, autoResume: true)</code>; TypeScript uses <code>client.watchKeyValues(request, { autoResume: true })</code>. They reopen interrupted node streams from their latest progress watermarks. This requires a watermark for each partition in that stream. Replayed events can repeat. Some conditions end the watch, even with automatic resume. Examples are range-map changes and <code>HistoryUnavailable</code>.</p>
 <p>The log needed for replay can be compacted. A history hold pins a partition&#x27;s log from a timestamp on its replicas for a leased period. The watch doesn&#x27;t acquire history holds automatically. Consumers must manage them: acquire, renew, advance, release. A hold improves the chance of replay, but cannot restore history already lost. On <code>HistoryUnavailable</code>, rebuild from a fresh snapshot before continuing. The <a href="https://github.com/kahunakv/kahuna/blob/main/docs/keyvalue-watch-streams-guide.md" target="_blank" rel="noopener noreferrer" class="">source guide</a> walks through the snapshot and history hold workflow.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="buffer-and-connection-limits">Buffer and Connection Limits<a href="#buffer-and-connection-limits" class="hash-link" aria-label="Direct link to Buffer and Connection Limits" title="Direct link to Buffer and Connection Limits" translate="no">​</a></h2>
+<p>Replay preserves the live order of changes to each key. A full output buffer makes replay wait for the consumer. Changes waiting for a pending transaction to resolve have a separate bound, the same limit as live frames queued during replay. Exceeding it ends the watch with <code>Lagged(Overflow)</code>.</p>
 <p>A watch can overflow its frame capacity or byte limit. It can also be ended because aggregate node buffering is too large. The per-watch byte default is 64 MiB; <code>--watch-max-buffered-bytes-per-node</code> defaults to <strong>1 GiB</strong> across all watches (<code>0</code> is unbounded). When a frame would exceed the node budget, the broker ends the watch currently buffering the most with <code>Lagged(Overflow)</code>, which may be a different watch from the one receiving that frame. Replay buffers and frames waiting behind pending intents count too. These limits are buffer accounting limits. They aren&#x27;t total process heap limits.</p>
 <p>Keep the aggregate budget above <code>--max-value-bytes</code>. <code>kahuna.kv.watch.node_budget_overflows_total</code> counts these terminations; they also appear in <code>kahuna.kv.watch.streams_lagged_total</code>. Refresh or resume through the usual <a href="#when-a-watch-ends" class="">watch recovery flow</a>; increasing one watch&#x27;s capacity does not bypass the node budget.</p>
 <p>REST watches write an SSE keep-alive comment after 15 idle seconds by default (<code>--watch-sse-keepalive-seconds</code>; <code>0</code> disables it). SSE clients ignore the comment. A failed keep-alive write closes the request and unregisters its watch. This helps detect disconnected idle clients, but it doesn&#x27;t guarantee an exact disconnect deadline.</p>

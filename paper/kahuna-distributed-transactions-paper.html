@@ -40,7 +40,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.38;
   padding-block: 28px 40px;
   padding-inline: 16px;
@@ -79,23 +79,23 @@ body {
   margin: 0 0 4px;
 }
 .figwrap { overflow-x: auto; }
-.figwrap svg { display: block; width: 100%; min-width: 560px; height: auto; color: var(--ink); font-family: var(--serif); }
+.figwrap svg { display: block; width: 100%; min-width: 740px; height: auto; color: var(--ink); font-family: var(--serif); }
 .st rect, .st polygon, .st line { stroke: currentColor; stroke-width: 1.1; }
 .st rect { fill: var(--paper); }
 .st polygon { fill: url(#hatch); }
 .st rect.lab { stroke-width: .8; }
 .st text { fill: currentColor; text-anchor: middle; }
-.st .t { font-size: 12.5px; font-weight: 700; }
-.st .s { font-size: 9.5px; font-style: italic; }
-.st .h { font-size: 8.5px; letter-spacing: .16em; font-weight: 700; }
-.st .lt { font-size: 7.5px; letter-spacing: .14em; font-weight: 700; }
-.st .i { font-size: 12px; font-style: italic; }
+.st .t { font-size: 16px; font-weight: 700; }
+.st .s { font-size: 12px; font-style: italic; }
+.st .h { font-size: 11px; letter-spacing: .16em; font-weight: 700; }
+.st .lt { font-size: 9px; letter-spacing: .06em; font-weight: 700; }
+.st .i { font-size: 15px; font-style: italic; }
 .st { cursor: pointer; }
 .st.on rect:not(.lab), .st.on polygon { fill: currentColor; }
 .st.on text:not(.lt) { fill: var(--paper); }
 .st.on line { stroke: var(--paper); }
-.q { font-size: 10px; font-style: italic; fill: currentColor; text-anchor: middle; }
-.x { font-size: 9.2px; fill: currentColor; }
+.q { font-size: 13px; font-style: italic; fill: currentColor; text-anchor: middle; }
+.x { font-size: 12px; fill: currentColor; }
 .xl { stroke: currentColor; stroke-width: .9; fill: none; }
 .spoke { stroke: currentColor; stroke-width: 1; stroke-dasharray: 2 3; opacity: 0; transition: opacity .35s; }
 .spoke.on { opacity: 1; }
@@ -104,9 +104,9 @@ body {
 .chip circle { fill: var(--paper); stroke: currentColor; stroke-width: 1; transition: fill .3s; }
 .chip.busy circle { fill: currentColor; }
 .chipT { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-anchor: middle; fill: currentColor; }
-.chipS { font-family: var(--mono); font-size: 8.6px; text-anchor: middle; fill: currentColor; }
+.chipS { font-family: var(--mono); font-size: 9.5px; text-anchor: middle; fill: currentColor; }
 #token circle { fill: currentColor; stroke: var(--paper); stroke-width: 1.2; }
-.legend text { font-size: 9.5px; font-style: italic; fill: currentColor; }
+.legend text { font-size: 12px; font-style: italic; fill: currentColor; }
 .legend polygon, .legend rect, .legend line { stroke: currentColor; stroke-width: .9; }
 .legend polygon { fill: url(#hatch); }
 .legend rect { fill: var(--paper); }
@@ -117,36 +117,48 @@ body {
   margin: 6px 0 0;
 }
 .ctl button {
-  font: 700 10px var(--serif); letter-spacing: .14em; text-transform: uppercase;
+  font: 700 12px var(--serif); letter-spacing: .14em; text-transform: uppercase;
   color: var(--ink); background: var(--paper); border: 1px solid var(--ink);
-  padding: 4px 10px; cursor: pointer; border-radius: 2px;
+  padding: 7px 12px; cursor: pointer; border-radius: 2px;
 }
 .ctl button:hover { background: var(--wash); }
 .ctl button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ctl .cnt { font-family: var(--mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 5ch; text-align: center; }
 .now {
   margin: 10px 0 0; padding: 7px 10px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
-  font-size: 12.5px; line-height: 1.35; min-height: 3.2em;
+  font-size: 15px; line-height: 1.35; min-height: 4em;
 }
 .now b { font-variant: small-caps; letter-spacing: .06em; }
-.cap { font-size: 11.5px; line-height: 1.32; margin: 10px 0 0; }
+.cap { font-size: 14px; line-height: 1.32; margin: 10px 0 0; }
 .cap b { font-weight: 700; }
 
 hr.sep { border: 0; border-top: 1px solid var(--rule); margin: 18px 0 14px; }
 
 /* body columns */
-.body { column-count: 2; column-gap: .28in; text-align: justify; hyphens: auto; }
-@media (max-width: 640px) { .body { column-count: 1; } .title h1 { font-size: 30px; } body { font-size: 15.5px; } }
+.body { column-count: 2; column-gap: .28in; hyphens: auto; }
+.body.example { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.example .lst { margin-top: 0; }
+.example p + .lst { margin-top: 8px; }
+.body code { overflow-wrap: anywhere; hyphens: none; }
+.body td:first-child { white-space: nowrap; }
+a { color: inherit; text-underline-offset: .15em; }
+@media (max-width: 640px) {
+  .body.example { display: block; }
+  .example section + section { margin-top: 12px; }
+  .body { column-count: 1; }
+  .title h1 { font-size: 30px; }
+  body { font-size: 15.5px; }
+}
 .body h2 {
   break-after: avoid; column-span: none;
-  text-align: center; font-size: 12px; font-weight: 400; font-variant: small-caps; letter-spacing: .08em;
+  text-align: center; font-size: 15px; font-weight: 700; font-variant: small-caps; letter-spacing: .08em;
   margin: 16px 0 6px;
 }
 .body h2:first-child { margin-top: 0; }
 .body + .body { margin-top: 18px; }
 .body h2 span { font-variant: normal; }
 .body h3 {
-  break-after: avoid; font-size: 12.5px; font-weight: 400; font-style: italic; margin: 10px 0 2px;
+  break-after: avoid; font-size: 16px; font-weight: 400; font-style: italic; margin: 10px 0 2px;
 }
 .body p { margin: 0; text-indent: 1.3em; orphans: 2; widows: 2; }
 .body h2 + p, .body h3 + p, .body p.np, .body ul + p, .body ol + p, .body figure + p, .body .lst + p, .body .tbl + p, .body .claim + p { text-indent: 0; }
@@ -163,20 +175,20 @@ mark[data-step] {
   box-decoration-break: clone; -webkit-box-decoration-break: clone;
   transition: background .25s, color .25s;
 }
-mark[data-step].on { background: var(--ink); color: var(--paper); }
+mark[data-step].on { background: var(--wash); }
 mark[data-step] code { color: inherit; }
 code, pre { font-family: var(--mono); }
 code { font-size: 12.5px; }
 .lst { break-inside: avoid; margin: 8px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 6px 0; }
 .lst pre { margin: 0; font-size: 11.5px; line-height: 1.3; overflow-x: auto; }
-.lst .lcap { font-size: 11px; margin: 6px 0 0; text-indent: 0; line-height: 1.3; }
+.lst .lcap { font-size: 13px; margin: 6px 0 0; text-indent: 0; line-height: 1.3; }
 pre.tree { font-size: 11.5px; line-height: 1.3; margin: 6px 0 8px; overflow-x: auto; }
 .tbl { break-inside: avoid; margin: 10px 0 8px; }
-.tbl .tcap { text-align: center; font-size: 11px; margin: 0 0 4px; }
+.tbl .tcap { text-align: center; font-size: 13px; text-indent: 0; margin: 0 0 4px; }
 .tbl .tcap b { display: block; font-weight: 700; font-variant: small-caps; letter-spacing: .08em; font-size: 12px; }
 .tbl .tcap span { font-variant: small-caps; letter-spacing: .06em; }
 .tbl .tw { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.25; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.3; }
 th, td { text-align: left; vertical-align: top; padding: 3px 6px 3px 4px; }
 th { font-weight: 700; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
 tbody tr:last-child td { border-bottom: 1px solid var(--ink); }
@@ -208,26 +220,59 @@ sub, sup { font-size: .72em; line-height: 0; }
 <body>
 
 <div class="sheet">
-  <div class="head"><span>2026 Design and Implementation Note on Kahuna</span><span>Reviewed October 27, 2026</span></div>
+  <div class="head"><span>2026 Design and Implementation Note on Kahuna</span><span>Reviewed December 27, 2026</span></div>
 
   <div class="title">
     <h1>Inside Kahuna's<br>Distributed Transactions</h1>
-    <p class="sub">How several key/value changes share one outcome, even across partitions</p>
-    <p class="by"><span>Andres Gutierrez</span> <span>kahunakv/kahuna</span> <span>Kahuna 1.14.3 · source 7c84fc1c</span> <span>from a balance transfer to failure recovery</span></p>
+    <p class="sub">A balance transfer from the first read to recovery after a crash</p>
+    <p class="by"><span>Andres Gutierrez</span> <span>kahunakv/kahuna</span> <span>Kahuna 1.23.0 · source ce329e7f</span></p>
     <div class="prog" aria-hidden="true"><i id="dot"></i></div>
   </div>
 
 
-  <section aria-label="Start here">
-    <p>A balance transfer needs two changes: subtract from one account and add to another. If the accounts live on different servers, a failure must not leave only half the persistent transfer committed. Kahuna coordinates those changes through one authoritative commit or abort decision.</p>
-    <p>This paper explains that protocol, starting with an example. The key distinction is <b>staged → prepared → committed</b>: accepting a write into an open transaction does not commit it. Replicated preparation preserves the proposed value; the final decision determines its outcome.</p>
-    <p>New to distributed systems? Start with <a href="#example">the transfer</a> and <a href="#terms">the vocabulary</a>, then use the interactive diagram below to follow the protocol. For application APIs, see <a href="/docs/distributed-keyvalue-store/transactions/">Transactions</a>.</p>
+  <section aria-label="Balance transfer">
+    <p>Alice sends Bob 10 units. With two independent writes, a server failure after the debit could leave Bob unpaid. A Kahuna transaction gives both persistent writes one outcome. Either both balances change or neither does, even when different servers manage the accounts.</p>
+    <p>A successful <code>SET</code> in an open transaction stages a proposed balance in memory. The transfer becomes final at <b>commit</b>. If the reply gets lost, <a href="#retries">resolve that attempt</a> before sending the money again.</p>
   </section>
 
-  <figure class="fig1" id="fig1">
-    <p class="figtitle">The commit loop, with its decisions marked</p>
+  <hr class="sep">
+
+  <div class="body example">
+    <section>
+      <h2 id="example">I. Transferring 10 Units</h2>
+      <p>Run this setup once in the <a href="/playground/">playground</a>. The setup script commits automatically. Backticks quote key names that contain a slash.</p>
+      <div class="lst"><pre><code class="language-kahuna">SET `alice/balance` 100
+SET `bob/balance` 50</code></pre></div>
+      <p>Run Listing 1 separately. The script reads both balances and converts the values to integers. If Alice has less than 10, <code>THROW</code> stops the transfer before either write.</p>
+      <p>After a successful commit, run <code>GET `alice/balance`</code> and <code>GET `bob/balance`</code> separately. You should see 90 and 60. The total remains 150.</p>
+    </section>
+    <section>
+      <div class="lst"><pre><code class="language-kahuna">BEGIN (locking=optimistic,
+       decisionDurability=durable)
+  LET src = GET `alice/balance`
+  LET dst = GET `bob/balance`
+  IF to_int(src) &lt; 10 THEN
+    THROW "Insufficient balance"
+  END
+  SET `alice/balance` to_int(src) - 10
+  SET `bob/balance` to_int(dst) + 10
+  COMMIT
+END</code></pre><p class="lcap"><b>Listing 1.</b> Optimistic locking lets the script read the balances before taking write locks. The durable policy requires both writes to be persistent.</p></div>
+    </section>
+  </div>
+
+  <div class="body">
+    <h2 id="terms">II. Partitions and the Coordinator</h2>
+    <p>A <b>partition</b> is a group of keys managed together. Suppose the prefixes <code>alice/</code> and <code>bob/</code> map to different partitions. Each partition has a leader that orders writes and replicas that store copies.</p>
+    <p>The replicas use <b>Raft</b> to agree on an ordered log of changes. In a group of three voting replicas, two form the majority needed to commit a log entry. That majority is called a <b>quorum</b>. Agreement on Alice’s partition alone can’t commit the transfer.</p>
+    <p>The <b>coordinator</b> is the server component that tracks the transfer. The partitions doing the work are its <b>participants</b>. Each participant can replicate its proposed balance as a <b>prepared intent</b>. This gives a replacement leader enough information to finish the write if the transfer commits.</p>
+    <p>The first confirmed persistent write supplies a key for locating the transaction record. Alice’s write comes first here, making her partition the <b>anchor</b>. Bob’s partition can use that record to find out how the transfer ended.</p>
+  </div>
+
+  <figure class="fig1" id="fig1" tabindex="0" aria-label="Two-phase commit walkthrough">
+    <p class="figtitle">The transfer through two-phase commit</p>
     <div class="figwrap">
-    <svg id="loop" viewBox="0 0 1000 470" role="img" aria-label="The commit loop: a transaction begins, passes the admission gate, stages writes in key actors, is routed, prepares durable intents on Raft, passes the staged-base fence, validates its read set, is decided at the anchor record, can reply before settlement, and is settled. A separate recovery branch checks deadlines of undecided transactions. The anchor record sits in the centre of the loop.">
+    <svg id="loop" viewBox="0 0 1000 470" role="img" aria-label="A successful two-phase transfer. The partitions prepare Alice’s 90 and Bob’s 60. After validation the anchor records commit. Reads can see both balances before settlement finishes.">
       <defs>
         <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="5" stroke="currentColor" stroke-width=".7" opacity=".5"/>
@@ -239,50 +284,44 @@ sub, sup { font-size: .72em; line-height: 0; }
 
       <!-- spokes to the anchor record, shown while the active station consults it -->
       <line class="spoke" data-spoke="4" x1="690" y1="140" x2="540" y2="200"/>
-      <line class="spoke" data-spoke="5" x1="812" y1="178" x2="548" y2="224"/>
       <line class="spoke" data-spoke="8" x1="620" y1="320" x2="536" y2="262"/>
       <line class="spoke" data-spoke="9" x1="470" y1="326" x2="488" y2="262"/>
-      <line class="spoke" data-spoke="10" x1="336" y1="324" x2="458" y2="262"/>
 
       <!-- exits (outside the loop) -->
       <line class="xl" x1="250" y1="88" x2="250" y2="68" marker-end="url(#arr)"/>
-      <text class="x" x="250" y="58" text-anchor="middle">no → AdmissionRefused, nothing began</text>
+      <text class="x" x="250" y="58" text-anchor="middle">busy → try again later</text>
       <line class="xl" x1="520" y1="88" x2="520" y2="68" marker-end="url(#arr)"/>
-      <text class="x" x="520" y="58" text-anchor="middle">yes → init, prepares and decision in one proposal</text>
+      <text class="x" x="520" y="58" text-anchor="middle">eligible → one-round path (Section VI)</text>
       <line class="xl" x1="906" y1="175" x2="922" y2="175" marker-end="url(#arr)"/>
-      <text class="x" x="927" y="171">no → abort</text>
+      <text class="x" x="927" y="171">abort</text>
       <text class="x" x="927" y="184">(stale base)</text>
       <line class="xl" x1="760" y1="372" x2="760" y2="390" marker-end="url(#arr)"/>
-      <text class="x" x="736" y="404">no → abort; intents stay recoverable</text>
+      <text class="x" x="736" y="404">conflict → abort</text>
       <line class="xl" x1="620" y1="378" x2="620" y2="394" marker-end="url(#arr)"/>
-      <text class="x" x="620" y="408" text-anchor="middle">reply here if deferred</text>
-      <line class="xl" x1="470" y1="372" x2="470" y2="392" marker-end="url(#arr)"/>
-      <g class="st" data-i="9"><rect x="410" y="394" width="120" height="24"/><text class="t" x="470" y="410" style="font-size:11.5px">presumed abort</text></g>
-      <text class="x" x="470" y="432" text-anchor="middle" style="font-style:italic">tombstone at the anchor</text>
-      <text class="x" x="330" y="392" text-anchor="middle" style="font-style:italic">after the reply · deferred</text>
-      <text class="x" x="130" y="282" text-anchor="end" style="font-style:italic">Committed</text>
-      <text class="x" x="130" y="294" text-anchor="end" style="font-style:italic">Aborted</text>
-      <text class="x" x="130" y="306" text-anchor="end" style="font-style:italic">MustRetry</text>
+      <text class="x" x="620" y="408" text-anchor="middle">success reply</text>
+      <text class="x" x="330" y="398" text-anchor="middle" style="font-style:italic">background work</text>
+      <line class="xl" x1="140" y1="300" x2="125" y2="300" marker-end="url(#arr)"/>
+      <g class="st" data-i="11"><rect x="16" y="277" width="108" height="46"/><text class="t" x="70" y="296">result</text><text class="s" x="70" y="312">90 + 60 = 150</text></g>
 
       <!-- questions (inside the loop) -->
       <text class="q" x="250" y="150">admitted?</text>
-      <text class="q" x="520" y="150">eligible bundle?</text>
-      <text class="q" x="806" y="179" text-anchor="end">base still current?</text>
-      <text class="q" x="760" y="318">read set valid?</text>
-      <text class="q" x="470" y="318">undecided past deadline?</text>
+      <text class="q" x="520" y="150">one round?</text>
+      <text class="q" x="799" y="218">version current?</text>
+      <text class="q" x="760" y="318">checks passed?</text>
+      <text class="q" x="470" y="318">Bob reads early</text>
 
       <!-- stations -->
-      <g class="st" data-i="0"><rect x="90" y="208" width="100" height="44"/><text class="t" x="140" y="227">begin</text><text class="s" x="140" y="241">options + handle</text></g>
+      <g class="st" data-i="0"><rect x="90" y="208" width="100" height="44"/><text class="t" x="140" y="227">begin</text><text class="s" x="140" y="241">send script</text></g>
       <g class="st" data-i="1"><polygon points="204,110 250,88 296,110 250,132"/><rect class="lab" x="230" y="103" width="40" height="14"/><text class="lt" x="250" y="113.5">GATE</text></g>
-      <g class="st" data-i="2"><rect x="320" y="86" width="120" height="48"/><text class="t" x="380" y="106">stage</text><text class="s" x="380" y="121">point lock + MVCC entry</text></g>
+      <g class="st" data-i="2"><rect x="320" y="86" width="120" height="48"/><text class="t" x="380" y="106">stage</text><text class="s" x="380" y="121">propose 90 and 60</text></g>
       <g class="st" data-i="3"><polygon points="474,110 520,88 566,110 520,132"/><rect class="lab" x="500" y="103" width="40" height="14"/><text class="lt" x="520" y="113.5">ROUTE</text></g>
-      <g class="st" data-i="4"><rect x="595" y="82" width="190" height="56"/><text class="h" x="690" y="99">PREPARE · RAFT</text><line x1="607" y1="105" x2="773" y2="105"/><text class="i" x="690" y="124">durable intents + record</text></g>
-      <g class="st" data-i="5"><polygon points="814,175 860,153 906,175 860,197"/><rect class="lab" x="840" y="168" width="40" height="14"/><text class="lt" x="860" y="178.5">FENCE</text></g>
-      <g class="st" data-i="6"><rect x="800" y="251" width="120" height="48"/><text class="t" x="860" y="271">validate</text><text class="s" x="860" y="286">probes, then read set</text></g>
+      <g class="st" data-i="4"><rect x="595" y="82" width="190" height="56"/><text class="h" x="690" y="99">PREPARE · RAFT</text><line x1="607" y1="105" x2="773" y2="105"/><text class="i" x="690" y="124">replicate both intents</text></g>
+      <g class="st" data-i="5"><polygon points="814,175 860,153 906,175 860,197"/><rect class="lab" x="840" y="168" width="40" height="14"/><text class="lt" x="860" y="178.5">BASE</text></g>
+      <g class="st" data-i="6"><rect x="800" y="251" width="120" height="48"/><text class="t" x="860" y="271">validate</text><text class="s" x="860" y="286">reads and locks</text></g>
       <g class="st" data-i="7"><polygon points="714,350 760,328 806,350 760,372"/><rect class="lab" x="740" y="343" width="40" height="14"/><text class="lt" x="760" y="353.5">CHECK</text></g>
-      <g class="st" data-i="8"><rect x="540" y="322" width="160" height="56"/><text class="h" x="620" y="339">DECIDE · ANCHOR</text><line x1="552" y1="345" x2="688" y2="345"/><text class="i" x="620" y="364">commit or abort, once</text></g>
-      <g class="st" data-i="9"><polygon points="424,350 470,328 516,350 470,372"/><rect class="lab" x="450" y="343" width="40" height="14"/><text class="lt" x="470" y="353.5">CLOCK</text></g>
-      <g class="st" data-i="10"><rect x="270" y="326" width="120" height="48"/><text class="t" x="330" y="346">settle</text><text class="s" x="330" y="361">materialize, drop intent</text></g>
+      <g class="st" data-i="8"><rect x="540" y="322" width="160" height="56"/><text class="h" x="620" y="339">DECIDE · ANCHOR</text><line x1="552" y1="345" x2="688" y2="345"/><text class="i" x="620" y="364">record commit</text></g>
+      <g class="st" data-i="9"><rect x="420" y="326" width="100" height="48"/><text class="t" x="470" y="346">read</text><text class="s" x="470" y="361">Bob sees 60</text></g>
+      <g class="st" data-i="10"><rect x="270" y="326" width="120" height="48"/><line x1="280" y1="350" x2="380" y2="350"/><text class="t" x="330" y="346">settle</text><text class="s" x="330" y="366">install balances</text></g>
 
       <!-- the anchor record -->
       <g class="chip" id="chip">
@@ -304,20 +343,20 @@ sub, sup { font-size: .72em; line-height: 0; }
         <line x1="548" y1="250" x2="560" y2="250"/><circle cx="563" cy="250" r="3"/>
         <rect x="452" y="198" width="96" height="64" rx="2"/>
         <text class="chipT" x="500" y="221">ANCHOR</text>
-        <text class="chipS" x="500" y="238" id="recS">record · absent</text>
-        <text class="chipS" x="500" y="251" id="intS">intent · absent</text>
+        <text class="chipS" x="500" y="238" id="recS">no record</text>
+        <text class="chipS" x="500" y="251" id="intS">no intents</text>
       </g>
 
       <!-- legend -->
       <g class="legend">
         <polygon points="90,447 104,439 118,447 104,455"/>
-        <text x="126" y="450">branch or eligibility check</text>
+        <text x="126" y="450">decision or check</text>
         <rect x="372" y="440" width="18" height="14"/><line x1="375" y1="445" x2="387" y2="445"/>
-        <text x="398" y="450">durable Raft proposal</text>
+        <text x="398" y="450">Raft proposal</text>
         <rect x="524" y="440" width="18" height="14"/>
-        <text x="550" y="450">work or recovery step</text>
+        <text x="550" y="450">work or read</text>
         <line x1="662" y1="447" x2="700" y2="447" style="stroke:currentColor;stroke-dasharray:2 3"/>
-        <text x="706" y="450">consults the anchor record</text>
+        <text x="706" y="450">uses the anchor record</text>
       </g>
 
       <g id="token"><circle r="3.6"/><circle r="3.6"/><circle r="3.6"/></g>
@@ -325,157 +364,132 @@ sub, sup { font-size: .72em; line-height: 0; }
     </div>
     <div class="ctl">
       <button id="bPrev" type="button" aria-label="Previous station">‹ Prev</button>
-      <button id="bPlay" type="button" aria-label="Pause or play">Play</button>
+      <button id="bPlay" type="button" aria-controls="loop nowt">Play</button>
       <button id="bNext" type="button" aria-label="Next station">Next ›</button>
       <span class="cnt" id="cnt">1 / 12</span>
     </div>
-    <p class="now" aria-live="polite"><b id="nowk">begin</b> — <span id="nowt">Begin creates the transaction session. Use Play or Next to explore the protocol.</span></p>
-    <figcaption class="cap"><b>Fig. 1. A map of persistent finalization.</b> Follow staging, preparation, validation, and the canonical decision. Settlement also writes replicated state and usually continues after the reply. The clock station illustrates a separate recovery branch for an <em>undecided</em> transaction, not a check that can undo a commit. Eligible one-phase transactions combine prepare and decision. Click a station or use Previous and Next to explore.</figcaption>
+    <p class="now" aria-live="polite"><b id="nowk">begin</b> — <span id="nowt">Alice wants to send Bob 10. Follow the transfer from the script to the final balances.</span></p>
+    <figcaption class="cap"><b>Fig. 1. A successful transfer on two partitions.</b> Select a step or use Next to follow the default protocol. The read shows what Bob would see if he checked his balance before settlement. See <a href="#paths">Section VI</a> for the one-round alternatives and <a href="#recovery">Section VIII</a> for interrupted transfers.</figcaption>
   </figure>
 
   <hr class="sep">
 
   <div class="body">
-    <h2 id="example">I. Start With a Transfer</h2>
-    <p>Suppose Alice has 100 units and Bob has 50. Run the setup once in the <a href="/playground/">playground</a>, then run the transfer separately. These examples use persistent keys; backticks quote key names containing slashes.</p>
-    <div class="lst"><pre><code class="language-kahuna">SET `accounts/alice` 100
-SET `accounts/bob` 50</code></pre><p class="lcap">Setup: a bare multi-statement script auto-commits.</p></div>
-    <div class="lst"><pre><code class="language-kahuna">BEGIN (locking=optimistic,
-       decisionDurability=durable)
-  LET src = GET `accounts/alice`
-  LET dst = GET `accounts/bob`
-  IF to_int(src) &lt; 10 THEN
-    THROW "Insufficient balance"
-  END
-  SET `accounts/alice` to_int(src) - 10
-  SET `accounts/bob` to_int(dst) + 10
-  COMMIT
-END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Alice has 90 and Bob has 60. Optimistic mode checks the read dependencies; explicit durable mode rejects ephemeral modifications.</p></div>
-    <p>If a competing transaction changes an observed balance, this attempt can abort. Start a new transaction and read again after a definite abort. A timeout or an uncertain commit is different: resolve that attempt before repeating the transfer.</p>
-    <p>The shared <code>accounts/</code> bucket normally places these keys together. The same persistent protocol supports keys on different partitions, but locality alone does not guarantee the one-proposal optimization described in Section VI.</p>
+    <h2 id="durability">III. Session State and Durability</h2>
+    <p><mark data-step="0">You can send a script to the server in one request. In an interactive transaction, your application sends individual operations using a handle that identifies the session.</mark> In both cases the coordinator tracks confirmed changes. For example, if a write requires an empty key and the key already exists, the coordinator leaves that write out.</p>
+    <p><mark data-step="1">Optional <a href="/docs/distributed-keyvalue-store/transaction-priority-admission/">priority admission</a> limits how many scripts or interactive sessions can start on a node. The limits are off by default.</mark> A refusal at admission means you can try again after a delay.</p>
+    <p>The session and its proposed writes live in memory. If the coordinator process stops, a client can lose the session even if it selected <code>decisionDurability=durable</code>. Once a persistent change is prepared, the replicated intent can survive a change of leader. Recovery uses the transaction record to finish the work.</p>
+    <h3>Choosing a durability policy</h3>
+    <p>The default policy, <code>BestEffort</code>, uses the durable commit protocol for persistent changes. It also permits ephemeral writes, which live in the leader’s memory. In a mixed transaction, a crash can erase the ephemeral side of a committed transfer. Use <code>Durable</code> to prevent that mistake. An attempt to modify an ephemeral key under this policy is refused.</p>
+    <p>Read-only transactions and transactions that modify just ephemeral keys don’t create a durable decision record. To recover persistent data after processes restart, configure a persistent write-ahead log (WAL) and durable writes. The in-memory playground demonstrates coordination, but it won’t preserve balances across a page reload. See <a href="/docs/architecture/durability-levels/">Durability Levels</a>.</p>
+  </div>
 
-    <h2 id="terms">II. The Vocabulary</h2>
-    <p>You can read the rest of the paper with these definitions:</p>
+  <div class="body">
+    <h2 id="conflicts">IV. Concurrent Transfers</h2>
+    <p>Suppose two transfers read Alice’s balance of 100. One spends 20 and commits a balance of 80. If the other wrote 90 from its earlier calculation, it would erase the first debit. Each balance has a version number called a <b>revision</b>. Checking that version lets the second transfer detect the conflict even if the balance later returns to 100.</p>
+    <h3>Latest reads and locks</h3>
+    <p>By default, the first read of each key records its latest committed value or the fact that it was absent. A later read or write can return <code>Aborted</code> if that observation is out of date. The first reads of Alice and Bob can see different moments. Two independent <code>GET</code> calls can even straddle a commit and show a temporary total of 140 or 160.</p>
+    <p>Listing 1 uses <b>optimistic</b> locking. Reads take no exclusive lock, and commit checks the keys the transaction read. <mark data-step="2">A write locks its key and stages the proposed value in memory. The transaction can read that value. Other transactions can’t spend the proposed credit.</mark></p>
+    <p>With <b>pessimistic</b> locking, the default, a script acquires locks up front. Use a prefix or range lock if a rule depends on a group of keys. For example, an optimistic scan of unpaid invoices tracks the rows it returned. It can miss an invoice another transaction inserts between those rows. Such an insertion is called a <i>phantom</i>.</p>
+    <h3>Reads at a fixed time</h3>
+    <p>To check both balances as of the same past instant, use a read-only transaction with a fixed <code>ReadTimestamp</code>. Kahuna stores multiple versions of a key, a technique called multi-version concurrency control (MVCC). The read selects the latest version committed at or before that timestamp, if retained. You can’t combine a fixed transaction timestamp with <code>TrackAndValidate</code> read validation.</p>
+    <p>A hybrid logical clock (HLC) combines physical time with a counter to order events. Suppose a second transaction reads Bob’s new balance and writes a persistent receipt. The coordinator uses the timestamp of the balance it read to give the receipt a later commit timestamp. Timestamps alone don’t guarantee real-time ordering of unrelated transactions.</p>
+    <p>While a new balance is staged, a historical read can return the previous balance and require the writer to commit after the read timestamp. Once the writer has fixed its commit time, the read may have to wait or return <code>MustRetry</code>. Avoid future timestamps. Later commits can change what a repeated read returns.</p>
+    <p>Expiration is checked at read time. A <a href="/docs/distributed-keyvalue-store/snapshot-holds/">snapshot hold</a> protects retained versions from cleanup, but can’t restore pruned history or freeze expiration. For the separate <code>StatementSnapshot</code> mode, see <a href="/docs/distributed-keyvalue-store/read-and-lock-semantics/#statement-snapshot-reads">Statement Snapshot Reads</a>.</p>
+  </div>
+
+  <div class="body">
+    <h2 id="two-phase">V. Two-Phase Commit</h2>
+    <p>The default protocol across partitions has two phases. First the participants prepare their changes. Once both are ready, the coordinator can ask the anchor to record a single decision for both accounts.</p>
+    <h3>Phase 1. Prepare both balances</h3>
+    <p>The coordinator allows one operation to close the session at a time. When commit starts, it blocks new requests to change the transfer and waits for pending operations to finish. It fixes the list of changes and chooses a commit timestamp. Before sending the proposals, it asks the leaders to reserve the staged writes through commit. If a historical read has pushed the earliest possible commit time forward, the coordinator can choose a later timestamp.</p>
+    <p><mark data-step="4">Alice’s partition creates an <code>Undecided</code> record and prepares 90 in one Raft proposal. Bob’s partition prepares 60 in parallel.</mark> Each intent identifies the transfer and carries the proposed change. Large write sets can require several groups of prepares per partition.</p>
+    <p><mark data-step="5">The original revision used to calculate a write is its <b>base</b>. A participant can log a request and decline to prepare it if the base has changed.</mark> On the two-phase path, a replica that proves a base is stale can also stop the commit. A missing answer to this extra check doesn’t veto the transfer. The quorum requirement for replication remains in force.</p>
+    <h3>Phase 2. Decide for both accounts</h3>
+    <p><mark data-step="6">After all prepares succeed, the coordinator checks for conflicting writers and locks. For each tracked read, it compares the current revision and existence of the key with the original observation.</mark> <mark data-step="7">A confirmed conflict leads to an abort. An inconclusive check can return <code>MustRetry</code>.</mark></p>
+    <p><mark data-step="8">If the checks pass, the coordinator asks the anchor to record <code>Commit</code>. The record can move from <code>Undecided</code> to a final outcome once.</mark> If recovery has already recorded <code>Abort</code>, the coordinator must honor it.</p>
+    <p class="claim"><b>Failure example.</b> Suppose Alice’s partition prepares 90 but Bob’s partition loses its quorum before it can prepare 60. The transfer can’t commit until Bob’s side is ready. If it aborts and no other writes occur, Alice has 100 and Bob has 50.</p>
+  </div>
+
+  <div class="body">
+    <h2 id="paths">VI. When One Round Is Enough</h2>
+    <p><mark data-step="3">The coordinator chooses a commit path based on where the keys live and which checks the transaction needs.</mark> In two-phase commit, the participants replicate their prepares in parallel. The anchor must wait for them before replicating the decision. These are two <b>durable rounds</b>. Each round can involve several network requests and retries.</p>
+    <div class="tbl"><p class="tcap" id="paths-caption"><b>Table I</b>Persistent commit paths</p><div class="tw"><table aria-labelledby="paths-caption">
+      <thead><tr><th>Path</th><th>Evidence of commit</th></tr></thead><tbody>
+      <tr data-step="4 8"><td>Two-phase</td><td>After all prepares and validation succeed, the anchor records <code>Commit</code>.</td></tr>
+      <tr><td>One-phase</td><td>One partition applies the prepare and the commit decision together in a single atomic proposal.</td></tr>
+      <tr><td>Staged commit</td><td>The <code>Staged</code> record and all listed prepares are durable and accepted. The anchor can record <code>Commit</code> later.</td></tr>
+      </tbody></table></div></div>
+    <h3>One partition, one proposal</h3>
+    <p>Under hash routing, a shared prefix such as <code>accounts/</code> places <code>accounts/alice</code> and <code>accounts/bob</code> on the same partition. If the anchor and the writes fit on one partition in one prepare group, the coordinator can send a combined proposal to its leader.</p>
+    <p>Listing 1 reads both keys before writing them. In a cluster spread across processes, those reads require two phases by default even on one partition. Additional reads or recorded lock grants can also rule out the combined proposal.</p>
+    <p>Enabling <code>OnePhaseApplyTimeValidation</code> can make this transfer eligible for one proposal. As replicas apply the proposal in log order, they recheck the original revisions and any other persistent keys read individually on that partition. A replicated ledger lists the latest committed versions for comparison. A validated range lock or a read that needs another partition’s state can’t be checked this way.</p>
+    <p>Before enabling this option, upgrade all replicas. Set <code>StagedBaseFenceRetentionMs</code> and <code>CommittedHeadLedgerMaxEntries</code> identically across the group. See <a href="/docs/internals/transaction-lifecycle/#one-phase-apply-time-validation">One-Phase Apply-Time Validation</a>. The <code>SingleProcessRaftGroup</code> setting relaxes some checks. Leave it off if remote replicas can join.</p>
+    <h3 id="staged">Several partitions, one round</h3>
+    <p><code>DurableStagedCommit</code> is off by default. Enabling it lets eligible transfers finish in one durable round. The coordinator validates before the round. Each partition checks the relevant versions again when applying its prepare. A leader election changes a number called the <b>term</b>. A prepare must match the term in which the leader confirmed the write reservations.</p>
+    <p>Staging balances during the script puts them in memory. Here, <code>Staged</code> is the status of a replicated record at the anchor. It lists the prepares that recovery can check against the participants’ logs. Once the record and all listed prepares are durably accepted, the transfer has committed. The coordinator can reply before it records <code>Commit</code>. A reader may have to wait for that record to change, potentially until recovery finishes.</p>
+    <p>This path needs apply-time validation and <a href="#settlement">deferred settlement</a>. All writes must be persistent. Each partition that validates a read must also have a write to prepare. For example, if the script reads a spending limit on a third partition and writes just the two balances, it will use two phases. A range lock that needs validation also requires two phases.</p>
+    <p>The coordinator also checks that records will be retained long enough to detect late retries and that the replicas support staged commit. Upgrade all nodes before enabling <code>--durable-staged-commit true</code>. An older node could mistake <code>Staged</code> for <code>Undecided</code> and abort a transfer already acknowledged to the client. Before downgrading, resolve open staged records and ensure older nodes won’t replay staged entries from logs or backups.</p>
+  </div>
+
+  <div class="body">
+    <h2 id="settlement">VII. Reading a Committed Transfer</h2>
+    <p><mark data-step="9">Suppose Bob checks his balance after the anchor records <code>Commit</code>. The stored balance might be 50 while the prepared intent says 60. A request for the latest balance uses the commit decision and returns 60.</mark> An abort leaves 50 in place. If the decision can’t be resolved yet, the read waits or returns <code>MustRetry</code>.</p>
+    <p>Now suppose another deposit has raised Bob’s balance to 65. Point reads and scans use that newer revision even if the earlier intent remains. <code>EXTEND</code> changes expiration while preserving the revision, which is why two equal revisions can require a timestamp comparison.</p>
+    <p><mark data-step="10"><b>Settlement</b> finishes the work on each partition. By default, a replica installs the committed value from its prepared intent as it applies the settlement record, then removes the intent.</mark> For an abort, it discards the intent.</p>
+    <p>Two settings control different parts of this process. <code>DurableDeferredSettlement</code> lets the coordinator reply before settlement finishes. <code>DurableMaterializeOnResolve</code> installs the values during settlement. Both default to <code>true</code>.</p>
+    <p>Turning off the second setting adds separate records to install the values. By default, these refer to the prepared intents. <code>DurableMaterializeByReference</code> applies just to this separate step. In either case, a successful commit can precede the final storage flush. See <a href="/docs/internals/durable-settlement/">Durable Settlement</a> for replay and upgrade requirements.</p>
+  </div>
+
+  <div class="body">
+    <h2 id="recovery">VIII. Recovery After a Failure</h2>
+    <h3>A participant changes leaders</h3>
+    <p>The session remains on the original coordinator node, but transaction locks and unprepared writes live on the partition leader. If a new leader takes over, reacquiring a lock can’t prove that Alice’s balance was protected in the meantime. Commit checks the original lock terms and looks for missing or replaced staged writes. Lost protection can end an interactive attempt with <code>Aborted</code>.</p>
+    <p>A lock’s <b>lease</b> limits how long it lasts. The coordinator tries to renew range locks, but delays can leave gaps. Evidence of a lapse is local and expires. In particular, a lease can expire between a one-phase check and the application of the proposal. For more information, see <a href="/docs/distributed-keyvalue-store/read-and-lock-semantics/#detecting-locks-lost-during-failover">Detecting Locks Lost During Failover</a>.</p>
+    <h3 id="clock">The coordinator stops</h3>
+    <p>After preparation, participant leaders can use the anchor record to recover. They install committed changes and discard aborted ones. If the record has yet to reach a final state, its status determines the next step.</p>
+    <p><b>Undecided.</b> On the two-phase path, recovery can propose an abort after the decision deadline. The anchor needs a quorum to record the abort. If a commit won the race, both participants follow the commit.</p>
+    <p>The deadline is separate from the session timeout. With the default settings, the initial recovery window ranges from 5 to 60 seconds after the commit timestamp. Its length depends on recent completion times and the number of intents. A coordinator making progress can extend an unexpired deadline up to eight times. During an upgrade from replicas that can’t read renewal records, set <code>DurableDecisionDeadlineMaxExtensions</code> to zero.</p>
+    <p><b>Staged.</b> The client may already have received success. After the deadline, recovery asks the participants for evidence. Each partition records the check in its log. If a prepare is missing, that check prevents a delayed copy from succeeding.</p>
     <ul>
-      <li><b>Partition:</b> a group of keys with its own replication and ordering. Its leader coordinates writes; replicas retain copies.</li>
-      <li><b>Raft and quorum:</b> the replication protocol and the required majority of voters that agree on a partition's ordered records.</li>
-      <li><b>Coordinator:</b> the server component tracking the live transaction. A participant is a partition doing work for it.</li>
-      <li><b>Revision:</b> a key's version number. A write base is the committed version from which a change was computed.</li>
-      <li><b>MVCC:</b> multi-version concurrency control. Proposed values remain separate from committed values, and retained older versions support historical reads.</li>
-      <li><b>Prepared intent:</b> a replicated proposed change, including its value or deletion marker and transaction identity. It is recoverable work, not proof of commit.</li>
-      <li><b>Anchor:</b> the partition holding the authoritative, or canonical, transaction decision. Its routing key comes from the first confirmed persistent mutation.</li>
-      <li><b>Lease and term:</b> a lease limits how long a lock lives; a Raft term identifies a leadership epoch.</li>
-      <li><b>HLC:</b> a Hybrid Logical Clock combines physical time with logical ordering. Transaction identity, commit time, and historical read time serve different purposes.</li>
-      <li><b>Materialization and settlement:</b> install committed values in the normal key/value projection, then finish participant work and remove intents.</li>
+      <li>If both partitions accepted their prepares, recovery records the commit.</li>
+      <li>If either partition confirms a prepare is missing and blocks later copies, recovery records an abort.</li>
+      <li>If Alice’s partition accepted its prepare but Bob’s partition is unreachable, recovery waits and tries again.</li>
     </ul>
-    <p>An <b>actor</b> is a local worker that processes one message at a time. Actors serialize local state changes; Raft orders replicated changes. An actor can handle keys from several partitions.</p>
-
-    <h2>III. What Survives a Failure?</h2>
-    <p>Persistent modifications use replicated prepared intents and a canonical decision under both <code>BestEffort</code>, the default decision policy, and <code>Durable</code>. Explicit durable mode enforces an all-persistent modified set. Ephemeral modifications are in-memory work; a mixed best-effort transaction is not crash-atomic across the two durability classes.</p>
-    <p>Persistent process-loss recovery also requires persistent write-ahead log (WAL) storage and durable write settings. Selecting persistent key operations does not make an in-memory embedded deployment survive process loss. See <a href="/docs/architecture/durability-levels/">Durability Levels</a>.</p>
-    <p>The live session and its unprepared staging remain in memory. Durable finalization preserves prepared work and the decision; it does not persist the entire interactive session from <code>Begin</code>. Read-only transactions have no modified persistent participant set and do not create a durable decision anchor.</p>
-
-    <h3>Two ways to run the work</h3>
-    <p>Scripts execute server-side, reducing client round trips. Bare multi-statement scripts auto-commit; explicit <code>BEGIN … COMMIT END</code> blocks control the transaction. Eligible single commands can take a direct path without the full coordinator.</p>
-    <p>Interactive transactions let application code send reads and writes between begin and commit. Both forms are available through REST, gRPC, and the embedded API. <mark data-step="0">The server owns the working set; the client holds a transaction handle, not an authoritative list of writes.</mark></p>
-    <p><mark data-step="1">Optional priority admission limits starts through separate script and session gates. It is disabled by default. Refusal means no transaction began, so the caller can back off and try again.</mark> Admission changes resource usage, not conflict rules.</p>
+    <h3>A key range moves</h3>
+    <p>A split or merge must account for transactions in progress before routing switches to the new owner. The move carries over decision records and receipts that identify work already completed. Requests based on an obsolete route can be refused. A move can return <code>RangeQuiesced</code> as the reason for either <code>Aborted</code> or <code>MustRetry</code>. Follow the outcome in Table II.</p>
   </div>
 
   <div class="body">
-    <h2>IV. Reads, Writes, and Conflicts</h2>
-    <p><mark data-step="2">An accepted transactional write stages a value and a write intent in the owning actor. The transaction can read its own staged writes; other transactions cannot treat them as committed data.</mark> Staging alone has not made the proposed value recoverable through Raft.</p>
-    <p>Pessimistic reads use exclusive point locks; prefix or range locks can protect scanned groups. Optimistic reads avoid read locks and enable read-set validation. Writes still establish exclusion and intent state. These key/value transaction locks are separate from Kahuna's distributed-lock API.</p>
-
-    <h3>Latest reads are pinned per key</h3>
-    <p>The first latest transactional point read records the committed value or absence for that key. A later point read or write can abort early if the committed revision moved past that observation. The transaction still sees its own staged value. Commit validates registered dependencies as well.</p>
-    <p>Reading Alice and then Bob for the first time can observe different moments. Per-key observations do not create a shared transaction-start snapshot. Optimistic scans track returned keys, not all the gaps where a new key could appear. Such an insertion is called a <i>phantom</i>; use appropriate prefix or range locking when the business rule depends on a whole group.</p>
-
-    <h3>Historical reads are read-only</h3>
-    <p>A fixed nonzero <code>ReadTimestamp</code> selects retained versions committed at or before that HLC. Historical transactions reject writes and cannot combine that timestamp with tracked latest-read validation. A snapshot hold protects retained history; it cannot restore pruned revisions or make an arbitrary future timestamp safe.</p>
-    <p>Historical reads can wait or return <code>MustRetry</code> while relevant writes, unflushed history, or clock checks prevent a safe answer. Expiration is evaluated at the current read time: a fixed timestamp does not freeze TTL. The lower-level <code>StatementSnapshot</code> read mode is a separate facility, described in <a href="/docs/distributed-keyvalue-store/read-and-lock-semantics/">Transaction Reads and Locks</a>.</p>
-
-    <h3>Failover can invalidate earlier work</h3>
-    <p>Transaction locks and unprepared staging are leader-local. A leader change can remove them while the session remains on its original coordinator node. Acquiring a replacement lock does not make a computation based on earlier reads safe again.</p>
-    <p>Commit checks the original lock-grant terms, observed range-lock lapses, staged revision continuity, and ownership of the original staged intents. A successful staged-intent probe holds the intent through commit rather than merely renewing its ordinary lease. Interactive sessions with lost exclusion receive terminal <code>Aborted</code>; self-contained scripts map that refusal to <code>MustRetry</code> so they can rerun their computation.</p>
-    <p>These checks have boundaries: lock-lapse evidence is node-local and retained for a bounded period, older nodes may not report grant terms, and a range lease expiring between one-phase validation and apply is not covered by the observed-lapse check. Do not infer unconditional serializability from the presence of locks.</p>
-
-    <h2>V. Prepare, Validate, Decide</h2>
-    <p>Two-phase commit separates preserving the proposed changes from deciding their outcome. The normal persistent path is:</p>
-    <ol>
-      <li><b>Close and freeze.</b> Stop new operations, drain already registered work, and freeze the confirmed working set. Commit, rollback, and abandoned-session cleanup share one finalization slot.</li>
-      <li><b>Build the input.</b> Record exact participant effects, their base revisions, the participant manifest, commit timestamp, routing generations, and decision deadline. The manifest identifies the complete persistent write set.</li>
-      <li><b>Prepare.</b> <mark data-step="4">Replicate the proposed effects. Anchor-record initialization and the anchor prepare share an atomic proposal; other participant partitions prepare concurrently.</mark></li>
-      <li><b>Check dependencies.</b> <mark data-step="5">Prepared-base fences check whether read-modify-write changes still derive from acceptable committed versions.</mark> <mark data-step="6">Commit probes check foreign writers, covering range locks, and exclusion continuity; read validation compares recorded existence and revision.</mark></li>
-      <li><b>Decide.</b> <mark data-step="7">A proven conflict prevents commit.</mark> <mark data-step="8">The anchor record chooses one terminal outcome, commit or abort. Participants follow that canonical outcome even if a retry or recovery request proposed the opposite.</mark></li>
-      <li><b>Settle.</b> <mark data-step="10">Install committed effects or discard aborted work, release locks, and remove resolved intents. With deferred settlement, commit can return before this work finishes.</mark></li>
-    </ol>
-    <p>Replicated preparation and logical prepare success are distinct: a proposal can reach the log while a base fence refuses to acknowledge its proposed change. The two-phase path also collects participant-replica fence verdicts before deciding; a stale-base verdict forces abort. Missing verdicts do not block commit in this exchange, so it must not be described as unanimous replica approval.</p>
-    <p>Ordinary commit probes have a different contract: an inconclusive returned answer yields <code>MustRetry</code>, while a missing result for a requested key violates the probe contract and aborts. An infrastructure failure must not be presented as a proven data conflict.</p>
-    <p class="claim"><b>Key distinction.</b> Prepared means the proposed effect is recoverable. Committed means the canonical decision authorizes it. Materialized means the normal key/value projection has caught up.</p>
-  </div>
-
-  <div class="body">
-    <h2>VI. When One Raft Proposal Is Enough</h2>
-    <p><mark data-step="3">An eligible transaction whose persistent writes and anchor share one partition can combine initialization, preparation, and decision in one atomic Raft proposal.</mark> A remote coordinator can forward that bundle to the anchor leader. One partition is necessary, but dependency checks and configuration also determine eligibility.</p>
-    <p>In a multi-process group, the default <code>OnePhaseApplyTimeValidation = false</code> excludes transactions with validated write bases, read dependencies beyond their writes, or recorded lock grants. They use the standard two-phase path.</p>
-    <p>With apply-time validation enabled, replicas check written bases and same-partition persistent point dependencies against the replicated committed-head ledger in log order. This permits more read-modify-write transactions to use one proposal. Validated predicate dependencies, off-partition reads, and non-persistent read dependencies still prevent that optimization in multi-process groups.</p>
-    <p>The bundle also fences the anchor leadership term before append. With apply-time validation, the replicated check enforces that term again. A single-process group relaxes some eligibility restrictions and accepts an in-process validation-to-apply window; that topology setting must not be used for a group that can acquire remote replicas.</p>
-    <p>Enable apply-time validation only after every node supports the persisted ledger and extended checks. <code>StagedBaseFenceRetentionMs</code> must match across nodes. Older snapshots without a ledger need the documented migration. See <a href="/docs/internals/transaction-lifecycle/#one-phase-durable-fast-path">one-phase configuration and compatibility</a>.</p>
-    <div class="tbl"><p class="tcap"><b>Table I</b>Replication on the decision path</p><div class="tw"><table>
-      <thead><tr><th>Transaction shape</th><th>Required decision work</th></tr></thead><tbody>
-      <tr data-step="2"><td>Ephemeral only</td><td>In-memory coordination; no durable recovery.</td></tr>
-      <tr data-step="3"><td>Eligible single partition</td><td>One atomic replicated bundle.</td></tr>
-      <tr data-step="4 8"><td>Standard persistent path</td><td>Parallel participant prepares, then a replicated anchor decision.</td></tr>
-      <tr data-step="10"><td>Settlement awaited</td><td>Additional installation and settlement work before success returns.</td></tr>
+    <h2 id="retries">IX. Retrying a Transfer Safely</h2>
+    <p><mark data-step="11">If the connection drops after an interactive commit, retry the commit with the same handle.</mark> Starting a second transfer could debit Alice twice. Keep the updated handle from the write replies. It includes the anchor key needed to find the outcome if the session disappears.</p>
+    <div class="tbl"><p class="tcap" id="retry-caption"><b>Table II</b>Interactive transaction outcomes</p><div class="tw"><table aria-labelledby="retry-caption">
+      <thead><tr><th>Result</th><th>Next action</th></tr></thead><tbody>
+      <tr><td><code>Committed</code></td><td>Report success. Don’t send the transfer again.</td></tr>
+      <tr><td><code>Aborted</code></td><td>If the transfer should proceed, start a new transaction and read both balances again.</td></tr>
+      <tr><td><code>RolledBack</code></td><td>Rollback is complete. Discard the handle.</td></tr>
+      <tr><td><code>MustRetry</code></td><td>For commit or rollback, back off and repeat that request with the same handle. Don’t add operations.</td></tr>
+      <tr><td><code>Errored</code></td><td>Check the reason. An unknown transaction doesn’t prove rollback. Reconcile the payment before resubmitting it.</td></tr>
+      <tr><td><code>InvalidInput</code></td><td>Correct the request or its options.</td></tr>
+      <tr><td><code>AdmissionRefused</code></td><td>The transaction didn’t start. Try again after a delay.</td></tr>
       </tbody></table></div></div>
-    <p>These are protocol stages, not network-round-trip counts or latency promises. Probes, retries, batching, contention, and quorum placement add work.</p>
-
-    <h2>VII. Reading Before Settlement Finishes</h2>
-    <p>Suppose Alice's old value is 100 and a prepared intent contains 90. A read that encounters that intent consults its canonical decision: commit makes 90 visible; abort leaves the earlier committed state; an unresolved decision requires waiting or retrying rather than guessing. Historical reads also respect the intent's commit timestamp and safe-time checks.</p>
-    <p>Scans merge committed intents too. A newer committed head can supersede a lingering intent; the old intent must not resurrect an overwritten or deleted key. Equal revisions need timestamp checks because <code>EXTEND</code> changes expiry without advancing the revision.</p>
-    <p>By default, <code>DurableDeferredSettlement = true</code> lets commit return before settlement. Separate materialization records install values before settlement removes their intents. <code>DurableMaterializeByReference = true</code> makes those records reference the already replicated intent instead of copying its value again.</p>
-    <p>The opt-in <code>DurableMaterializeOnResolve</code> path installs values while applying the settlement record, before removing the intents. It has replica compatibility requirements. Neither settlement mode means every backend row has already flushed when commit returns.</p>
-    <p>Recovery metadata and application-durability floors keep log compaction from discarding state still needed by asynchronous backend persistence. See <a href="/docs/internals/durable-settlement/">Durable Transaction Settlement</a> for encodings and upgrade requirements.</p>
-
-    <h2>VIII. Recovery and Range Moves</h2>
-    <p><mark data-step="9">An undecided transaction whose coordinator disappears can be aborted after its durable decision deadline. Recovery must establish that abort at the anchor; elapsed time alone is not a decision.</mark> A late coordinator cannot change an established abort into commit.</p>
-    <p>The deadline uses commit HLC plus an adaptive window derived from recent finalization latency and the number of prepared intents, so a large write set can receive a larger window. The default multiplier is four, with bounds of 5–60 seconds. This is a recovery window, separate from the session timeout. A live coordinator making progress can extend the deadline through a replicated transition while its lease remains valid; the default allows up to eight extensions per attempt. Set <code>DurableDecisionDeadlineMaxExtensions = 0</code> during a mixed-version rollout with nodes that cannot decode renewals. Recovery still needs the required anchor quorum.</p>
-    <p>Participant leaders inspect prepared intents: committed decisions are materialized and settled; aborted decisions are cleared; undecided work remains pending before its deadline. After the permitted window, recovery can establish an abort, including an abort tombstone when the record is missing. A worker racing a valid commit must follow the actual canonical winner.</p>
-    <p>A range split or merge must not drop unresolved transaction state. The transfer path settles decided intents and refuses cutover while undecided intents remain or inspection cannot be trusted. It transfers required completion metadata, then changes routing generations. Queued writes check their generation again at dispatch; resolvers use current key placement.</p>
+    <h3>When the session is gone</h3>
+    <p>A retry can find a retained decision at the anchor. If the record is missing, the server checks its peers for a live session. By default, it can record an abort if it finds none and the transaction is within the retention window. Later, a missing record could mean that a completed transaction was cleaned up. The retry can return <code>MustRetry</code>. A handle lacking an anchor can return <code>Errored</code> with <code>UnknownTransaction</code>.</p>
+    <p>For individual operations, reuse an operation ID for the same request. A duplicate can join pending work or replay a cached response. Reusing the ID for different work is invalid. These caches are bounded. For longer-lived protection, record a unique transfer ID in the same transaction as the debit and credit. Apply the transfer only if that ID is new.</p>
+    <h3>Retrying a script</h3>
+    <p>Listing 1 executes as a single request. If a statement returns <code>MustRetry</code> before commit, you can rerun the script. A script whose attempt was aborted after losing its locks or staging can also return <code>MustRetry</code>. Listing 1 omits the transfer ID for brevity. If its reply is lost, the script alone can’t tell you whether it’s safe to pay Bob again.</p>
   </div>
 
   <div class="body">
-    <h2>IX. Retries Are Part of the Protocol</h2>
-    <p><mark data-step="11">Each interactive operation carries an identity and request digest. Reusing the identity for the same request can join pending work or replay a completed response; reusing it for different work is rejected.</mark> Participant and session caches are bounded, in-memory retry aids, not permanent operation histories.</p>
-    <div class="tbl"><p class="tcap"><b>Table II</b>What the caller should do</p><div class="tw"><table>
-      <thead><tr><th>Outcome</th><th>Next action</th></tr></thead><tbody>
-      <tr><td><code>Committed</code></td><td>Success. Do not repeat the business changes.</td></tr>
-      <tr><td><code>Aborted</code></td><td>Terminal. Retry the business operation in a new transaction with fresh reads.</td></tr>
-      <tr><td><code>RolledBack</code></td><td>Cleanup acknowledged; the attempt is finished.</td></tr>
-      <tr><td><code>MustRetry</code></td><td>For uncertain interactive finalization, retry the same handle. Do not add operations after closing.</td></tr>
-      <tr><td><code>Errored</code></td><td>Unknown, expired, or unavailable outcome; reconcile at the application boundary. This is not proof of rollback.</td></tr>
-      <tr><td><code>InvalidInput</code></td><td>Correct the request or option combination.</td></tr>
-      <tr><td><code>AdmissionRefused</code></td><td>No transaction started. Back off before a new attempt.</td></tr>
-      </tbody></table></div></div>
-    <p>The self-contained script lost-exclusion case in Section IV is a specific rerun path. A general timeout or <code>MustRetry</code> must not be interpreted as permission to duplicate an uncertain transfer. Durable transaction identity is also not a permanent business-level idempotency key.</p>
-
-    <h2>X. Guarantees and Limits</h2>
-    <p>Persistent participants share one recoverable decision once durable preparation and finalization are established, subject to the configured persistence and quorum assumptions. Ephemeral participants and pre-prepare session state have weaker failure behavior.</p>
-    <p>Isolation depends on read mode, tracked dependencies, locking, and failure handling. Optimistic scans do not protect gaps. Latest reads do not create a shared timestamp. Historical transactions are read-only. HLC ordering alone does not establish external consistency or a bounded-clock commit-wait guarantee.</p>
-    <p>This review checks implementation and repository documentation; it is neither a formal proof nor a fresh distributed fault campaign. The earlier paper's release-specific claim about an unfinished 1.5.3 soak is not evidence about today's code. Current safeguards include staging-continuity checks, lock-term checks, replica-fence confirmation, and optional apply-time validation. Their presence is not proof that every failure schedule is safe.</p>
-    <p>No throughput or latency claim is made here. Evaluate contention, participant counts, retry behavior, quorum loss, and recovery under the deployment configuration you intend to run.</p>
-
-    <h2 id="sources">Source Snapshot and Further Reading</h2>
-    <p>Reviewed October 27, 2026 against <a href="https://github.com/kahunakv/kahuna/tree/7c84fc1c">Kahuna source commit 7c84fc1c</a>; <code>Kahuna.Core.csproj</code> declares version 1.14.3. The paths below are relative to <code>Kahuna.Core/</code> at that snapshot.</p>
-    <ul class="app">
-      <li><code>KeyValues/Transactions/TransactionCoordinator.cs</code>: operation admission, finalization, lock and intent checks, validation, and one-phase eligibility.</li>
-      <li><code>KeyValues/Transactions/ScriptTransactionExecutor.cs</code> and <code>ScriptParser/ScriptParser.Language.grammar.y</code>: script execution, historical-write rejection, and syntax.</li>
-      <li><code>KeyValues/Transactions/DurableTransactionFinalizer.cs</code> and <code>DurableFinalizeInputBuilder.cs</code>: frozen input, prepare, replica-fence confirmation, and decision.</li>
-      <li><code>KeyValues/Transactions/PreparedIntentStore.cs</code>, its partial files, and <code>TransactionRecordStore.cs</code>: replicated intent and decision state.</li>
-      <li><code>KeyValues/Transactions/DurableTransactionRecovery.cs</code> and <code>PreparedIntentMaterializer.cs</code>: recovery, materialization, and settlement.</li>
-      <li><code>Configuration/KahunaConfiguration.cs</code>: defaults and compatibility constraints.</li>
+    <h2 id="sources">X. Implementation and Further Reading</h2>
+    <p>This review covers <a href="https://github.com/kahunakv/kahuna/tree/ce329e7f08492369e6ed975988c1632fdeccd5d9">Kahuna.Core 1.23.0 at ce329e7f</a>. This is a source review. You should test quorum loss and recovery with the storage settings you plan to deploy. The number of durable rounds alone can’t predict latency under contention.</p>
+    <p>For client examples, see <a href="/docs/distributed-keyvalue-store/transactions/">Transactions</a>. The <a href="/docs/internals/transaction-lifecycle/">Transaction Lifecycle</a> diagrams cover the two-phase and single-partition paths.</p>
+    <h3>Source and tests</h3>
+    <ul>
+      <li>The <a href="https://github.com/kahunakv/kahuna/blob/ce329e7f08492369e6ed975988c1632fdeccd5d9/Kahuna.Core/KeyValues/Transactions/DurableTransactionFinalizer.FinalizeAsync.cs">finalizer</a> coordinates prepares and chooses when to reply.</li>
+      <li>The <a href="https://github.com/kahunakv/kahuna/blob/ce329e7f08492369e6ed975988c1632fdeccd5d9/Kahuna.Core/KeyValues/Transactions/TransactionCoordinator.Staged.cs">staged commit checks</a> determine eligibility. The <a href="https://github.com/kahunakv/kahuna/blob/ce329e7f08492369e6ed975988c1632fdeccd5d9/Kahuna.Core/KeyValues/Transactions/StagedTransactionConcluder.cs">recovery code</a> resolves a staged record from participant replies.</li>
+      <li>The <a href="https://github.com/kahunakv/kahuna/blob/ce329e7f08492369e6ed975988c1632fdeccd5d9/Kahuna.Server.Tests/TestStagedCommitCluster.cs">cluster tests</a> cover failures during staged commit. The <a href="https://github.com/kahunakv/kahuna/blob/ce329e7f08492369e6ed975988c1632fdeccd5d9/Kahuna.Core/Configuration/KahunaConfiguration.cs">configuration defaults</a> specify which features are enabled.</li>
     </ul>
-    <p>Continue with <a href="/docs/internals/transaction-lifecycle/">Transaction Lifecycle</a>, <a href="/docs/distributed-keyvalue-store/read-and-lock-semantics/">Transaction Reads and Locks</a>, or <a href="/docs/internals/durable-settlement/">Durable Settlement</a>. Those pages provide Mermaid diagrams and the detailed operational contracts.</p>
   </div>
 
   <div class="foot"><span>Inside Kahuna's Distributed Transactions</span><span>design and implementation note</span></div>
@@ -484,35 +498,35 @@ END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Ali
 <script>
 (function () {
   var STEPS = [
-    { key: 'begin',    c: [140, 230], pad: 30, rec: 'absent',    int: 'absent',   busy: false,
-      now: 'A client begins a transaction. The options are checked, the priority gate admits it, and an HLC-derived identifier names it. The server, not the client, owns the working set.' },
-    { key: 'gate',     c: [250, 110], pad: 54, rec: 'absent',    int: 'absent',   busy: false,
-      now: 'Admission sheds load. It does not change correctness. A refused request never started a transaction, so the caller backs off and asks again.' },
-    { key: 'stage',    c: [380, 110], pad: 68, rec: 'absent',    int: 'staged (memory)', busy: false,
-      now: 'Each write takes an exclusive point lock and stores a staged MVCC entry in the key actor. The transaction reads its own writes. Nothing has reached Raft yet.' },
-    { key: 'route',    c: [520, 110], pad: 54, rec: 'absent',    int: 'staged (memory)', busy: false,
-      now: 'If the anchor and every persistent participant sit on one partition, and the dependency footprint allows it, initialization, prepares, and the decision share one Raft proposal.' },
-    { key: 'prepare',  c: [690, 110], pad: 103, rec: 'undecided', int: 'pending',  busy: true,
-      now: 'The anchor partition initializes the record and prepares the anchor key in one proposal. Every other partition prepares in parallel. Each intent carries the exact value and its validated base.' },
-    { key: 'fence',    c: [860, 175], pad: 30, rec: 'undecided', int: 'pending',  busy: true,
-      now: 'Base fences detect stale read-modify-write proposals. The two-phase path also collects replica fence verdicts before deciding; a proven stale base forces abort. Optional one-phase validation checks dependencies in log order.' },
-    { key: 'validate', c: [860, 275], pad: 32, rec: 'undecided', int: 'pending',  busy: false,
-      now: 'The coordinator probes for undecided foreign writers and foreign range locks, then compares each observed key’s existence and revision in one batched round.' },
-    { key: 'check',    c: [760, 350], pad: 54, rec: 'undecided', int: 'pending',  busy: false,
-      now: 'A changed or deleted key aborts the transaction. The intents are already durable, so the abort is safe and fully recoverable.' },
-    { key: 'decide',   c: [620, 350], pad: 88, rec: 'committed', int: 'pending',  busy: true,
-      now: 'The anchor record establishes commit or abort. With default deferred settlement, commit can return now without waiting for every value to be installed in normal storage.' },
-    { key: 'clock',    c: [470, 350], pad: 54, rec: 'undecided', int: 'pending',  busy: true,
-      now: 'Recovery branch: if the coordinator disappears while the record is undecided, a participant leader can seek a replicated abort after the deadline. An already committed transaction cannot be undone this way.' },
-    { key: 'settle',   c: [330, 350], pad: 68, rec: 'committed', int: 'removed',  busy: true,
-      now: 'After the reply, a resolver writes the value as an ordinary entry and only then removes the intent. A reader that meets the intent first consults the anchor and overlays the committed value.' },
-    { key: 'outcome',  c: [140, 300], pad: 0, rec: 'committed', int: 'removed',  busy: false,
-      now: 'An uncertain interactive commit is retried with the same handle. A definite Aborted result requires a new transaction and fresh reads. AdmissionRefused means nothing started; Errored does not prove rollback.' }
+    { key: 'begin',    c: [140, 230], pad: 30, rec: 'absent',    int: 'none',    busy: false,
+      now: 'Alice wants to send Bob 10. The coordinator receives the script and checks the transaction options.' },
+    { key: 'gate',     c: [250, 110], pad: 54, rec: 'absent',    int: 'none',    busy: false,
+      now: 'If admission limits are enabled, the transfer needs a free slot. Here it gets one. A refused transfer can be submitted again after a delay.' },
+    { key: 'stage',    c: [380, 110], pad: 68, rec: 'absent',    int: 'none',    busy: false,
+      now: 'The script reads 100 and 50. The two SET commands reserve the keys and propose 90 and 60 in memory. Neither change is committed.' },
+    { key: 'route',    c: [520, 110], pad: 54, rec: 'absent',    int: 'none',    busy: false,
+      now: 'COMMIT closes the transfer to new work. The accounts are on different partitions. With the default settings, the coordinator chooses two-phase commit.' },
+    { key: 'prepare',  c: [690, 110], pad: 103, rec: 'undecided', int: 'pending', busy: true,
+      now: 'Both partitions receive requests to replicate the proposed balances in parallel. Alice’s partition also creates the transfer record.' },
+    { key: 'fence',    c: [860, 175], pad: 30, rec: 'undecided', int: 'pending', busy: false,
+      now: 'Each participant checks the version used to calculate its balance as it applies the prepare. A debit calculated from a superseded version of Alice’s balance must abort.' },
+    { key: 'validate', c: [860, 275], pad: 32, rec: 'undecided', int: 'pending', busy: false,
+      now: 'The coordinator checks for competing writes or conflicting locks. It verifies that the versions the transfer depends on remain valid.' },
+    { key: 'check',    c: [760, 350], pad: 54, rec: 'undecided', int: 'pending', busy: false,
+      now: 'Both prepares succeeded and the checks passed. If the coordinator stopped here, recovery could seek an abort after the deadline.' },
+    { key: 'decide',   c: [620, 350], pad: 88, rec: 'committed', int: 'pending', busy: true,
+      now: 'The anchor records Commit. Both balances have changed. The coordinator can now report success, even while the intents remain.' },
+    { key: 'read',     c: [470, 350], pad: 54, rec: 'committed', int: 'pending', busy: true,
+      now: 'Suppose Bob checks his balance now. The stored balance is 50, but the intent and the commit record together tell the reader to return 60.' },
+    { key: 'settle',   c: [330, 350], pad: 68, rec: 'committed', int: 'removed', busy: true,
+      now: 'Each partition installs its new balance from the prepared intent and removes that intent. A later read can get the balance directly.' },
+    { key: 'outcome',  c: [140, 300], pad: 0, rec: 'committed', int: 'removed', busy: false,
+      now: 'Alice has 90 and Bob has 60. If Alice missed the reply, a second transfer would pay Bob twice. For an interactive commit, retry with the same handle.' }
   ];
   var N = STEPS.length;
   var reduced = false;
   try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
-  var TRAVEL = reduced ? 0 : 900, DWELL = 2600;
+  var TRAVEL = reduced ? 0 : 900, DWELL = 6500;
 
   var track = document.getElementById('track');
   var token = document.getElementById('token');
@@ -542,7 +556,8 @@ END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Ali
   var spokes = document.querySelectorAll('.spoke');
   var marks = document.querySelectorAll('mark[data-step], tr[data-step]');
   Array.prototype.forEach.call(marks, function (m) {
-    m.addEventListener('click', function () {
+    m.addEventListener('click', function (event) {
+      if (event.target.closest('a')) return;
       var first = +m.getAttribute('data-step').split(' ')[0];
       goTo(first, true);
       var fig = document.getElementById('fig1');
@@ -555,7 +570,7 @@ END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Ali
   var cnt = document.getElementById('cnt'), dot = document.getElementById('dot');
   var bPlay = document.getElementById('bPlay');
 
-  var step = 0, curLen = 0, from = 0, to = 0, phase = 'dwell', t0 = 0, playing = false, lit = -1;
+  var step = 0, curLen = 0, from = 0, to = 0, phase = 'dwell', t0 = 0, playing = false;
 
   function has(el, i) {
     var parts = el.getAttribute('data-step').split(' ');
@@ -563,15 +578,18 @@ END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Ali
     return false;
   }
   function light(i) {
-    lit = i;
     var s = STEPS[i];
+    var wrap = track.closest('.figwrap');
+    if (wrap.scrollWidth > wrap.clientWidth) {
+      wrap.scrollLeft = s.c[0] / 1000 * wrap.scrollWidth - wrap.clientWidth / 2;
+    }
     for (var k in stations) Array.prototype.forEach.call(stations[k], function (g) { g.classList.toggle('on', +k === i); });
     Array.prototype.forEach.call(spokes, function (l) { l.classList.toggle('on', +l.getAttribute('data-spoke') === i); });
     Array.prototype.forEach.call(marks, function (m) { m.classList.toggle('on', has(m, i)); });
     chip.classList.toggle('busy', s.busy);
-    recS.textContent = 'record · ' + s.rec;
-    intS.textContent = 'intent · ' + s.int;
-    nowk.textContent = s.key;
+    recS.textContent = s.rec === 'absent' ? 'no record' : s.rec;
+    intS.textContent = s.int === 'none' ? 'no intents' : 'intents ' + s.int;
+    nowk.textContent = s.key === 'fence' ? 'base check' : s.key;
     nowt.textContent = s.now;
     cnt.textContent = (i + 1) + ' / ' + N;
     dot.style.left = (i / (N - 1) * 100) + '%';
@@ -592,7 +610,6 @@ END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Ali
     phase = (animate && TRAVEL > 0) ? 'travel' : 'dwell';
     t0 = performance.now();
     if (phase === 'dwell') { curLen = to % total; place(curLen); light(step); }
-    else if (lit !== -1) { /* keep previous lighting until arrival */ }
   }
   function ease(p) { return p < 0.5 ? 2 * p * p : -1 + (4 - 2 * p) * p; }
   function frame(now) {
@@ -602,20 +619,23 @@ END</code></pre><p class="lcap"><b>Listing 1.</b> After a successful commit, Ali
       place(curLen);
       if (p >= 1) { curLen = to % total; phase = 'dwell'; t0 = now; light(step); }
     } else if (playing && now - t0 >= DWELL) {
-      goTo(step + 1, true);
+      if (step === N - 1) setPlaying(false);
+      else goTo(step + 1, true);
     }
     requestAnimationFrame(frame);
   }
   function setPlaying(v) { playing = v; bPlay.textContent = v ? 'Pause' : 'Play'; t0 = performance.now(); }
-  bPlay.addEventListener('click', function () { setPlaying(!playing); });
+  function togglePlayback() {
+    if (!playing && step === N - 1) goTo(0, false);
+    setPlaying(!playing);
+  }
+  bPlay.addEventListener('click', togglePlayback);
   document.getElementById('bPrev').addEventListener('click', function () { goTo(step - 1, false); });
   document.getElementById('bNext').addEventListener('click', function () { goTo(step + 1, true); });
-  document.addEventListener('keydown', function (e) {
-    var tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+  document.getElementById('fig1').addEventListener('keydown', function (e) {
     if (e.key === 'ArrowRight') { goTo(step + 1, true); e.preventDefault(); }
     else if (e.key === 'ArrowLeft') { goTo(step - 1, false); e.preventDefault(); }
-    else if (e.key === ' ') { setPlaying(!playing); e.preventDefault(); }
+    else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { togglePlayback(); e.preventDefault(); }
   });
 
   var initial = 0;

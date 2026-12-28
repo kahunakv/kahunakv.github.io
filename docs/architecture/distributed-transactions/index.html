@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
-<script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
+<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -85,7 +85,7 @@
 <li class="">Acquire prefix locks for transactional bucket reads or range locks for bounded ordered reads when needed.</li>
 <li class="">Run script logic or client-side application logic against the read values.</li>
 <li class="">Create <a class="" href="/docs/glossary/#write-intent">write intents</a> for modified keys.</li>
-<li class="">Prepare all participants through <a class="" href="/docs/glossary/#two-phase-commit-2pc">two-phase commit</a>.</li>
+<li class="">Prepare the participants using the selected <a class="" href="/docs/internals/transaction-lifecycle/#commit-paths">commit path</a>.</li>
 <li class="">Commit all prepared participants.</li>
 <li class="">Release the locks.</li>
 <li class="">Release MVCC read entries and other cleanup state.</li>
@@ -98,10 +98,8 @@
 <li class="">Read keys through MVCC. Exclusive locks aren&#x27;t acquired.</li>
 <li class="">Record the first observed revision for reads that need validation.</li>
 <li class="">Run script logic or client-side application logic.</li>
-<li class="">Validate that observed revisions have not changed.</li>
-<li class="">Check for concurrent write intents over keys that were read but not written.</li>
 <li class="">Create write intents for modified keys.</li>
-<li class="">Prepare and commit through two-phase commit.</li>
+<li class="">Commit through the selected <a class="" href="/docs/internals/transaction-lifecycle/#commit-paths">commit path</a>. Validation checks observed revisions and looks for concurrent write intents on keys the transaction read but didn&#x27;t write.</li>
 </ol>
 <p>The concurrent write-intent check prevents write skew, where two transactions each read a key the other one changes and both commit based on stale reads. Simple revision checks can miss it.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="read-policy-and-snapshot-reads">Read Policy and Snapshot Reads<a href="#read-policy-and-snapshot-reads" class="hash-link" aria-label="Direct link to Read Policy and Snapshot Reads" title="Direct link to Read Policy and Snapshot Reads" translate="no">​</a></h2>
@@ -132,7 +130,7 @@
 <p>Finalization outcomes are stable once terminal. The <a class="" href="/docs/internals/transaction-lifecycle/#outcome-contract">outcome contract</a> lists each outcome and the caller action: in short, retry <code>MustRetry</code> with the same handle, and start a new transaction after <code>Aborted</code>.</p>
 <p>A retryable failure releases the finalization slot for a later attempt, but it does not reopen the transaction to new data operations.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="two-phase-commit">Two-Phase Commit<a href="#two-phase-commit" class="hash-link" aria-label="Direct link to Two-Phase Commit" title="Direct link to Two-Phase Commit" translate="no">​</a></h2>
-<p>Kahuna uses two-phase commit across the modified participants.</p>
+<p>By default, a transaction that modifies persistent keys on different partitions uses two-phase commit.</p>
 <p>During persistent <strong>prepare</strong>, each participant checks the proposed mutation and replicates its prepared intent, preserving its value for recovery. Ephemeral prepares remain local memory state.</p>
 <p>During persistent <strong>commit</strong>, the coordinator establishes the canonical decision. Reads resolve committed intents immediately; materialization and settlement can run later. Ephemeral values are applied in memory.</p>
 <p>During <strong>rollback</strong>, the coordinator releases staged writes and locks from the frozen working set, with the MVCC read entries. Rollback attempts all cleanup items, even if another cleanup item fails. Kahuna returns <code>RolledBack</code> only after mandatory cleanup receives positive acknowledgement.</p>
@@ -144,9 +142,10 @@
 <li class=""><code>DecisionDurability</code> is the session policy for finalization. <code>DecisionDurability.Durable</code> means finalization records and prepared persistent intents can be recovered after the durable finalization path starts.</li>
 </ul>
 <p>Persistent modifications enter the durable-intent commit path under both policies. <code>DecisionDurability.BestEffort</code> is the default; the name does not mean persistent writes skip durable preparation. The policies differ in what they accept.</p>
-<table><thead><tr><th>Write set</th><th><code>BestEffort</code> (default)</th><th><code>Durable</code></th></tr></thead><tbody><tr><td>All persistent</td><td>Durable-intent two-phase commit with a canonical transaction record. Crash-atomic: recovery can finish materialization and settlement if the live coordinator disappears after durable finalization starts.</td><td>The same path. Also requires a record anchor and disables the single-key fast path for scripts.</td></tr><tr><td>All ephemeral</td><td>In-memory prepare and commit. Values can be lost on leadership or process loss.</td><td>Rejected.</td></tr><tr><td>Mixed persistent and ephemeral</td><td>The ephemeral subset prepares before the persistent decision. That decision then drives its commit or rollback. This doesn&#x27;t make the ephemeral subset crash-atomic.</td><td>Rejected. Ephemeral state can&#x27;t survive process loss.</td></tr></tbody></table>
+<table><thead><tr><th>Write set</th><th><code>BestEffort</code> (default)</th><th><code>Durable</code></th></tr></thead><tbody><tr><td>All persistent</td><td>The replicated record and prepared intents let recovery finish the transfer if the coordinator fails after commit.</td><td>The same path. Also requires a record anchor and disables the single-key fast path for scripts.</td></tr><tr><td>All ephemeral</td><td>In-memory prepare and commit. Values can be lost on leadership or process loss.</td><td>Rejected.</td></tr><tr><td>Mixed persistent and ephemeral</td><td>The ephemeral subset prepares before the persistent decision. That decision then drives its commit or rollback. This doesn&#x27;t make the ephemeral subset crash-atomic.</td><td>Rejected. Ephemeral state can&#x27;t survive process loss.</td></tr></tbody></table>
 <p>Use <code>Durable</code> when the server should enforce an all-persistent write set.</p>
-<p>Durable-intent finalization prepares the proposed values as replicated intents on all modified persistent partitions, validates the staged bases and the read set, and then compare-and-sets one canonical transaction record from <code>Undecided</code> to <code>Commit</code> or <code>Abort</code>. That record is the point of no return: once it moves to <code>Commit</code>, Kahuna must not report a definite abort. By default, commit returns once the record is durable; materialization and settlement run in the background, and reads that meet a committed-but-unsettled intent resolve it through the record. They don&#x27;t serve a stale value. Eligible single-partition transactions can use a one-phase fast path.</p>
+<p>On the default two-phase path, the anchor records <code>Commit</code> after the participants prepare and validation succeeds. An eligible single-partition transaction can combine preparation and decision in one proposal. In both cases a reader can use the decision before settlement installs the values.</p>
+<p>For eligible transfers across partitions, <a class="" href="/docs/internals/transaction-lifecycle/#staged-commit-across-partitions">staged commit</a> moves validation before preparation. The replicated <code>Staged</code> record and acceptance of all listed prepares establish commit together. The client can receive success before the final decision is written. Reads may wait for that decision.</p>
 <p><a class="" href="/docs/internals/transaction-lifecycle/">Transaction Lifecycle</a> describes these parts of the protocol.</p>
 <ul>
 <li class=""><a class="" href="/docs/internals/transaction-lifecycle/#durable-intent-two-phase-commit">Two-phase sequence</a></li>
@@ -167,7 +166,7 @@
 </ul>
 <p>Durable mode protects the durable finalization path. It doesn&#x27;t make the complete interactive session durable from <code>Begin</code>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="durable-decision-recovery">Durable Decision Recovery<a href="#durable-decision-recovery" class="hash-link" aria-label="Direct link to Durable Decision Recovery" title="Direct link to Durable Decision Recovery" translate="no">​</a></h2>
-<p>Each node executes prepared-intent recovery for the partitions that it leads. Recovery follows the canonical record: it materializes intents of committed transactions, discards intents of aborted ones, and leaves an undecided record alone until its decision deadline passes, after which it drives an idempotent presumed abort. It doesn&#x27;t guess a final outcome while the record is undecided and its deadline hasn&#x27;t passed. See <a class="" href="/docs/internals/transaction-lifecycle/#recovery">Recovery</a> for the full rules.</p>
+<p>Each participant leader installs committed changes and discards aborted ones. After the deadline, recovery can propose an abort for an <code>Undecided</code> record. A <code>Staged</code> record requires <a class="" href="/docs/internals/transaction-lifecycle/#recovering-a-staged-record">evidence from the participants</a> even after the deadline. For more information, see <a class="" href="/docs/internals/transaction-lifecycle/#recovery">Recovery</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="abandoned-sessions-and-reaping">Abandoned Sessions and Reaping<a href="#abandoned-sessions-and-reaping" class="hash-link" aria-label="Direct link to Abandoned Sessions and Reaping" title="Direct link to Abandoned Sessions and Reaping" translate="no">​</a></h2>
 <p>If a caller starts a transaction and doesn&#x27;t commit or roll back, the transaction reaper eventually closes and cleans it up.</p>
 <p>The timeout sweep uses HLC time and allows a grace period after the transaction timeout. Cleanup claims the same finalization slot as explicit commit and rollback.</p>

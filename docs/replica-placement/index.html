@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.ddcb0ea8.js" defer="defer"></script>
-<script src="/assets/js/main.6ed9e554.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
+<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -53,6 +53,7 @@
 <p>Replica moves happen in stages. The new replica starts as a <a class="" href="/docs/glossary/#leader-follower-and-learner">learner</a> and is seeded from the Raft log or a partition <a class="" href="/docs/glossary/#snapshot">snapshot</a>.</p>
 <!-- -->
 <p>During a move, a request can receive a retryable response if leadership or hosting changes at the same time. Retrying against the cluster is the normal client behavior.</p>
+<p>After a replica moves, the old node clears its local replication and transaction metadata before deleting the rows. This lets it rebuild from the log or a snapshot if it hosts the partition again. Check the purge result in the node&#x27;s information log. <code>Completed</code> means cleanup finished. <code>Regained</code> means the node hosts the partition again. A <code>Failed</code> purge will be retried.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="decommissioning-a-node">Decommissioning a Node<a href="#decommissioning-a-node" class="hash-link" aria-label="Direct link to Decommissioning a Node" title="Direct link to Decommissioning a Node" translate="no">​</a></h2>
 <p>On a placed cluster, a graceful leave drains the node before removing it from the roster. Kahuna first copies the departing node&#x27;s hosted replicas to survivors, then commits the membership removal.</p>
 <div class="language-bash codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-bash codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><div class="token-line" style="color:#393A34"><span class="token plain">kahuna-cli </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token parameter variable" style="color:#36acaa">-c</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">&quot;https://kahuna-1:8082,https://kahuna-2:8082,https://kahuna-3:8082&quot;</span><span class="token plain"> </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  --cluster-leave </span><span class="token punctuation" style="color:#393A34">\</span><span class="token plain"></span><br></div><div class="token-line" style="color:#393A34"><span class="token plain">  </span><span class="token parameter variable" style="color:#36acaa">--node</span><span class="token plain"> </span><span class="token string" style="color:#e3116c">&quot;https://kahuna-3:8082&quot;</span><br></div></code></pre></div></div>
