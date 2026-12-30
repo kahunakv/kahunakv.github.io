@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import Head from '@docusaurus/Head';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import Layout from '@theme/Layout';
@@ -189,10 +190,11 @@ function HomepageHeader() {
     <header className={clsx('hero', styles.heroBanner)}>
       <div className={clsx('container', styles.heroInner)}>
         <div className={styles.heroContent}>
-          <p className={styles.heroEyebrow}>Open source · .NET · self-hosted cluster</p>
-          <Heading as="h1" className={styles.heroTitle}>
-            Coordinate work across your services
+          {/* The page heading is this line, so that it has the product name and what it is. */}
+          <Heading as="h1" className={styles.heroEyebrow}>
+            Kahuna: open-source distributed locks and key/value store for .NET
           </Heading>
+          <p className={styles.heroTitle}>Coordinate work across your services</p>
           <p className={styles.heroSubtitle}>
             An easy-to-use distributed systems toolkit. Give one worker ownership of a job,
             keep shared data consistent, and allocate IDs safely across services with
@@ -240,10 +242,22 @@ function HomepageHeader() {
 
 export default function Home() {
   const {siteConfig} = useDocusaurusContext();
+  // Search engines read the name of the site from this data. Without it, Google
+  // can show "GitHub" as the name of a github.io site.
+  const siteData = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: siteConfig.title,
+    alternateName: ['Kahuna KV', 'kahunakv.github.io'],
+    url: `${siteConfig.url}/`,
+  };
   return (
     <Layout
-      title={`${siteConfig.title} documentation`}
+      title="Distributed locks and key/value store for .NET"
       description="Coordinate workers, share consistent state, and allocate ordered IDs with Kahuna. Distributed locks, a key/value store, and sequences with automatic failover and online scaling.">
+      <Head>
+        <script type="application/ld+json">{JSON.stringify(siteData)}</script>
+      </Head>
       <HomepageHeader />
       <main>
         <section className={styles.primarySection}>

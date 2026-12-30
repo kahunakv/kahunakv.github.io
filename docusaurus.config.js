@@ -69,10 +69,16 @@ const config = {
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
           editUrl:
-            'https://github.com/kahunakv.github.io/tree/tree/main/',
+            'https://github.com/kahunakv/kahunakv.github.io/tree/main/',
         },
         theme: {
           customCss: './src/css/custom.css',
+        },
+        sitemap: {
+          // The date of the last commit that changed the source file of the page.
+          lastmod: 'date',
+          // Lists of posts and the search page are not useful search results.
+          ignorePatterns: ['/blog/tags/**', '/search/**'],
         },
       }),
     ],
@@ -82,6 +88,7 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       image: 'img/kahuna-social-card.png',
+      metadata: [{property: 'og:site_name', content: 'Kahuna'}],
       // The crawler config lives in algolia/crawler-config.js.
       algolia: {
         appId: 'SPBBUBI3JT',
