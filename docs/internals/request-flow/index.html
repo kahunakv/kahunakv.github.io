@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
-<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.89b7332c.js" defer="defer"></script>
+<script src="/assets/js/main.0249f14c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -31,7 +31,7 @@
 </ul>
 <p>The public transport layer parses the request and calls the <code>IKahuna</code> surface. From there, <code>KahunaManager</code> delegates to the subsystem that owns the operation.</p>
 <table><thead><tr><th>Operation family</th><th>Manager</th></tr></thead><tbody><tr><td>Locks</td><td><code>LockManager</code></td></tr><tr><td>Key/value operations</td><td><code>KeyValuesManager</code></td></tr><tr><td>Scripts and transactions</td><td><code>KeyValuesManager</code> plus <code>TransactionCoordinator</code></td></tr><tr><td>Sequences</td><td><code>SequencerManager</code></td></tr><tr><td>Backup and restore</td><td><code>BackupService</code></td></tr></tbody></table>
-<p>Clients may contact any node. If the receiving node is not the leader for the target <a class="" href="/docs/glossary/#partition">partition</a>, Kahuna routes or forwards the request to the current leader. With replica placement, the receiving node may also be a non-host for that partition; it resolves a hosting replica and forwards the request. It doesn&#x27;t reject the request only because it doesn&#x27;t have a local copy.</p>
+<p>Clients may contact any node. For writes and latest reads, a node that doesn&#x27;t lead the target <a class="" href="/docs/glossary/#partition">partition</a> forwards the request to its leader. This works even if the node doesn&#x27;t host a replica. With <a class="" href="/docs/distributed-keyvalue-store/follower-reads/">follower reads</a> enabled, a local replica can answer eligible historical reads before looking up the leader.</p>
 <p>When routing hints are enabled, successful point responses can include the client-reachable endpoint of the resolved owner. The hint is emitted after the server resolved the request. This means that it affects only later client endpoint selection.</p>
 <p>Forwarded requests carry a small hop budget. During elections or placement-map transitions, two nodes can briefly disagree about the right owner for a partition. When the hop budget is used up, Kahuna returns <code>MustRetry</code> and doesn&#x27;t forward the request again. Clients then retry after the routing view settles.</p>
 <p>Transaction priority admission happens only after this leader routing. Followers do not queue transaction starts they will not execute. When a script or interactive session is admitted after waiting, Kahuna starts it with the <a class="" href="/docs/glossary/#hybrid-logical-clock-hlc">HLC</a> timestamp from admission time. It doesn&#x27;t use the time when it first entered the queue.</p>

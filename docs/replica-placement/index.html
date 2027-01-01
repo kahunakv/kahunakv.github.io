@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
-<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.89b7332c.js" defer="defer"></script>
+<script src="/assets/js/main.0249f14c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -53,6 +53,7 @@
 <p>Replica moves happen in stages. The new replica starts as a <a class="" href="/docs/glossary/#leader-follower-and-learner">learner</a> and is seeded from the Raft log or a partition <a class="" href="/docs/glossary/#snapshot">snapshot</a>.</p>
 <!-- -->
 <p>During a move, a request can receive a retryable response if leadership or hosting changes at the same time. Retrying against the cluster is the normal client behavior.</p>
+<p>When the old node applies the placement change, <a class="" href="/docs/distributed-keyvalue-store/watches/#when-a-watch-ends">watches on the departing replica</a> end with <code>Lagged(PartitionStateReplaced)</code>. This happens before cleanup. A disconnected node can remain silent until it receives the change.</p>
 <p>After a replica moves, the old node clears its local replication and transaction metadata before deleting the rows. This lets it rebuild from the log or a snapshot if it hosts the partition again. Check the purge result in the node&#x27;s information log. <code>Completed</code> means cleanup finished. <code>Regained</code> means the node hosts the partition again. A <code>Failed</code> purge will be retried.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="decommissioning-a-node">Decommissioning a Node<a href="#decommissioning-a-node" class="hash-link" aria-label="Direct link to Decommissioning a Node" title="Direct link to Decommissioning a Node" translate="no">​</a></h2>
 <p>On a placed cluster, a graceful leave drains the node before removing it from the roster. Kahuna first copies the departing node&#x27;s hosted replicas to survivors, then commits the membership removal.</p>

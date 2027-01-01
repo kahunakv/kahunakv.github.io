@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
-<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.89b7332c.js" defer="defer"></script>
+<script src="/assets/js/main.0249f14c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -49,6 +49,8 @@
 <p>Set <code>--raft-max-clock-offset</code> consistently across the cluster. The separate <code>--raft-clock-offset-warn-threshold</code> controls logging. Both <a class="" href="/docs/server-configuration/">server options</a> use milliseconds.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="diagnosing-clock-refusals">Diagnosing Clock Refusals<a href="#diagnosing-clock-refusals" class="hash-link" aria-label="Direct link to Diagnosing Clock Refusals" title="Direct link to Diagnosing Clock Refusals" translate="no">​</a></h3>
 <table><thead><tr><th>Signal</th><th>How to use it</th></tr></thead><tbody><tr><td><code>raft.clock.peer_offset_ms</code></td><td>Compare each peer&#x27;s wall clock with the local clock. Check several nodes to find the outlier.</td></tr><tr><td><code>raft.clock.hlc_lead_ms</code></td><td>After correcting the clock, watch the lead shrink as wall time catches up.</td></tr><tr><td><code>raft.clock.out_of_line</code></td><td>A value of <code>1</code> means the node has given up leadership due to clock disagreement with a majority.</td></tr><tr><td><code>raft.clock.refusals_total</code></td><td>Identify the peers and message types affected.</td></tr><tr><td><code>kahuna.clock.refusals_total</code></td><td>Check <code>source</code> to distinguish a snapshot timestamp (<code>snapshot_read</code>) from the version a write would replace (<code>replaced_head</code>).</td></tr></tbody></table>
+<p>A coordinator&#x27;s clock can jump after the transaction&#x27;s last statement. The leader of each partition receiving a prepare checks the proposed commit time against its wall clock. If <code>kahuna.clock.refusals_total</code> rises for <code>source=prepared_commit</code>, check the coordinator&#x27;s clock. The warning on the receiving leader includes the proposed timestamp, whose first field identifies the coordinator node.</p>
+<p>The <code>watch_frame</code> source identifies a timestamp beyond the limit when opening a watch or receiving a frame from a remote replica. A refused remote frame ends the watch with <code>Lagged(Disconnected)</code>.</p>
 <p>For example, a restored key can have a timestamp ahead of the new cluster&#x27;s clock. Reads may succeed while writes return <code>MustRetry</code> with a rising <code>replaced_head</code> count. Retry once the timestamp is within the limit.</p>
 <p>A node that restores a log already beyond the limit temporarily suspends enforcement. It sets <code>raft.clock.limit_suspended</code> to <code>1</code> until the lead is within bounds. A new node with an empty store may refuse the cluster&#x27;s messages. Wait for the clocks to catch up if possible. If the node must join sooner, start that node with <code>--raft-max-clock-offset 0</code>. This disables the protection. Restore the cluster setting and restart the node once its HLC lead is below the limit.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="transaction-timestamps">Transaction Timestamps<a href="#transaction-timestamps" class="hash-link" aria-label="Direct link to Transaction Timestamps" title="Direct link to Transaction Timestamps" translate="no">​</a></h2>

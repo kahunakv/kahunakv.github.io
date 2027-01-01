@@ -12,8 +12,8 @@
 <link rel="search" type="application/opensearchdescription+xml" title="Kahuna" href="/opensearch.xml">
 
 <meta name="algolia-site-verification" content="CCAE52A1C7A7537A"><link rel="stylesheet" href="/assets/css/styles.75f50fb4.css">
-<script src="/assets/js/runtime~main.6ef007cb.js" defer="defer"></script>
-<script src="/assets/js/main.c2ee5de6.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.89b7332c.js" defer="defer"></script>
+<script src="/assets/js/main.0249f14c.js" defer="defer"></script>
 </head>
 <body>
 <svg style="display: none;"><defs>
@@ -88,6 +88,7 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="automatic-retries">Automatic Retries<a href="#automatic-retries" class="hash-link" aria-label="Direct link to Automatic Retries" title="Direct link to Automatic Retries" translate="no">​</a></h2>
 <p>Starting with <code>Kahuna.Client</code> 1.21.5, the SDK automatically retries eligible requests during elections and outages. Give it reachable URLs for multiple nodes to let requests fail over. When the client can tell a supported request never reached the server, for example after a connection refusal, it tries another endpoint immediately. After supported operations return <code>MustRetry</code> or <code>WaitingForReplication</code>, the client backs off with jitter and tries again.</p>
 <table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody><tr><td><code>RetryTimeout</code></td><td>30 seconds</td><td>Budget for waiting between attempts, starting at the first retryable failure that requires a wait. If all endpoints are unreachable, the client stops waiting after up to five seconds. Set it to zero to skip waits while allowing immediate endpoint failover.</td></tr><tr><td><code>RoutingEndpointCooldown</code></td><td>5 seconds</td><td>Time a failed endpoint is avoided while another endpoint is available.</td></tr><tr><td><code>DefaultOperationTimeout</code></td><td>30 seconds</td><td>Per-attempt timeout for batched gRPC and native calls when the caller supplies no cancellation token.</td></tr></tbody></table>
+<p>A script that finds one of its keys locked by another transaction returns <code>MustRetry</code> before its first statement, so the client runs it again. Concurrent callers of one script don&#x27;t need their own retry loop. The client doesn&#x27;t repeat a script that returns <code>Aborted</code>.</p>
 <p>Pass a <code>CancellationToken</code> to bound the full call, including retry waits. Lock calls can also wait for an election within the transport. Cluster, range and backup administration calls are outside the automatic retry policy. <a class="" href="/docs/distributed-keyvalue-store/watches/">Watches</a> and <a class="" href="/docs/distributed-rate-limiting/">rate limiters</a> handle refusals through their own policies.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="requests-with-an-unknown-outcome">Requests with an Unknown Outcome<a href="#requests-with-an-unknown-outcome" class="hash-link" aria-label="Direct link to Requests with an Unknown Outcome" title="Direct link to Requests with an Unknown Outcome" translate="no">​</a></h3>
 <p>A dropped connection can leave the outcome of a request unknown. The client can repeat standalone reads and distributed lock operations. Lock mutations carry the same owner token on retry. A streamed scan is retried only before it yields its first item. Sequence allocations can also be retried. Use an <a class="" href="/docs/distributed-sequencer/idempotency/">idempotency key</a> to recover the original allocation and avoid skipping values on a retry.</p>
